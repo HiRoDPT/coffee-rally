@@ -6,7 +6,9 @@ window.CARD = {
   reward: "クレープ1個無料",              // 特典の中身
   staffPin: "1234",                      // 特典を「使用済み」にするときにスタッフが入れる4桁
   secret: "change-me-crepe",             // 日替わりQRの合言葉（お店ごとに好きな文字に変える）
-  trackUrl: "",                          // 集計シートの Apps Script ウェブアプリURL（空なら送らない）
+  trackUrl: "",
+  defaultPref: "長野県",                  // お住まいの最初の選択
+  shopDeepEvery: 5,                      // 店舗では1回目と、この回数ごとだけくわしく聞く（ほかは「いつもの？」だけ）                          // 集計シートの Apps Script ウェブアプリURL（空なら送らない）
 
   // 販売する場所。キッチンカーは毎日の出店場所をスタッフ画面で入れます。
   locations: [

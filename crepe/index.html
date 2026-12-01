@@ -62,6 +62,8 @@ select,input[type=text]{font:inherit;font-size:15px;padding:9px 10px;border-radi
 .pin i{width:40px;height:48px;border-radius:10px;border:2px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:280px;margin:0 auto}
 .keys button{font:700 20px inherit;font-family:inherit;padding:12px 0;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.stars{display:flex;gap:4px;margin:4px 0 8px}.stars button{border:0;background:none;font-size:30px;color:var(--line);padding:0 2px;cursor:pointer}.stars button[aria-pressed=true]{color:#f2a93b}
+textarea{font:inherit;font-size:15px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);width:100%;background:#fff;color:var(--ink)}
 .used{font-size:30px;font-weight:700;color:var(--ok);text-align:center;margin:10px 0 0}
 .switch{display:flex;gap:8px}
 .switch .chip{flex:1;text-align:center}
@@ -127,7 +129,7 @@ async function flush(){
 }
 addEventListener("online",flush);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});
-const orderExtra=(v)=>{const s=S.stamps[v-1],o=s.order||{};return {v,at:s.t,loc:locName(s.loc),spot:s.spot||"",items:(o.items||[]).join("／"),reasons:(o.reasons||[]).join("／"),with:o.with||"",scene:o.scene||""}};
+const orderExtra=(v)=>{const s=S.stamps[v-1],o=s.order||{};return {v,at:s.t,loc:locName(s.loc),spot:s.spot||"",items:(o.items||[]).join("／"),reasons:(o.reasons||[]).join("／"),with:o.with||"",scene:o.scene||"",rating:o.rating||"",memo:o.memo||"",same:o.same?"いつもの":""}};
 
 /* ---------- QRを読んだとき ---------- */
 function handleScan(){
@@ -177,7 +179,7 @@ function renderHistory(){
   $("#history").hidden=!S.stamps.length;
   $("#history").innerHTML=`<h2>来店の記録</h2><ul class="hist">${S.stamps.map((s,i)=>({s,i})).reverse().slice(0,30).map(({s,i})=>{const o=s.order;
     return `<li><div class="n">${i+1}</div><div class="b"><div>${fmtFull(s.t)}　${esc(locName(s.loc))}${s.spot?`（${esc(s.spot)}）`:""}</div>
-      ${o&&o.items?.length?`<div class="o">${esc(o.items.join("・"))}</div>`:""}${o&&o.reasons?.length?`<div class="m">決め手：${esc(o.reasons.join("・"))}</div>`:""}</div>
+      ${o&&o.items?.length?`<div class="o">${esc(o.items.join("・"))}</div>`:""}${o&&o.reasons?.length?`<div class="m">決め手：${esc(o.reasons.join("・"))}</div>`:""}${o&&o.rating?`<div class="m">${"★".repeat(o.rating)}</div>`:""}${o&&o.memo?`<div class="m">「${esc(o.memo)}」</div>`:""}</div>
       <button class="btn sub small" data-edit="${i+1}">${o?"直す":"注文を書く"}</button></li>`}).join("")}</ul>
     ${S.redeemed.length?`<p class="muted">特典を使った日：${S.redeemed.map(r=>fmt(r.t)).join("、")}</p>`:""}`;
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openOrder(+b.dataset.edit,false));
@@ -209,36 +211,65 @@ function wireChips(root){root.querySelectorAll(".chips").forEach(g=>{const max=+
   if(!on&&max<99&&g.querySelectorAll('[aria-pressed=true]').length>=max)return;b.setAttribute("aria-pressed",String(!on))})})}
 const picked=(root,name)=>[...root.querySelectorAll(`.chips[data-name="${name}"] [aria-pressed=true]`)].map(b=>b.textContent);
 
+// キッチンカー：イベントと同じく毎回くわしく。店舗：1回目と5回ごとだけくわしく、ほかは「いつもの？」の一言だけ
+function orderMode(v,fresh){const s=S.stamps[v-1];if(!fresh)return "full";if(isMobile(s.loc))return "full";
+  const n=S.stamps.slice(0,v).filter(x=>!isMobile(x.loc)).length,every=C.shopDeepEvery||5;return n===1||n%every===0?"full":"light"}
+const isMobile=loc=>!!(C.locations.find(l=>l.id===loc)||{}).mobile;
+function lastShopOrder(v){for(let i=v-2;i>=0;i--){const x=S.stamps[i];if(!isMobile(x.loc)&&x.order&&x.order.items&&x.order.items.length)return x.order}return null}
+function stars(val){return `<div class="stars" data-name="rating">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-pressed="${n<=(val||0)}">★</button>`).join("")}</div>`}
+function wireStars(root){const g=root.querySelector(".stars");if(!g)return;g.querySelectorAll("button").forEach(b=>b.onclick=()=>{const n=+b.dataset.n,cur=+(g.dataset.val||0),to=cur===n?0:n;g.dataset.val=to;
+  g.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.n<=to)))});const on=g.querySelectorAll('[aria-pressed=true]').length;g.dataset.val=on}
+function stampHead(v,fresh,s){return fresh?`<div class="big-stamp">${CREPE}</div><h3>スタンプを押しました！</h3><p class="muted" style="text-align:center;margin:0 0 6px">${v}回目のご来店です。ありがとうございます。${s.spot?`<br>${esc(locName(s.loc))}（${esc(s.spot)}）`:""}</p>`:`<h3>${fmtFull(s.t)} のご注文</h3>`}
 function openOrder(v,fresh){
-  const s=S.stamps[v-1],o=s.order||{},askProfile=fresh&&!S.profile&&!S.profileAsked;
-  openSheet(`${fresh?`<div class="big-stamp">${CREPE}</div><h3>スタンプを押しました！</h3><p class="muted" style="text-align:center;margin:0 0 6px">${v}回目のご来店です。ありがとうございます。</p>`:`<h3>${fmtFull(s.t)} のご注文</h3>`}
+  const s=S.stamps[v-1],o=s.order||{},mode=orderMode(v,fresh),askProfile=fresh&&!S.profile&&!S.profileAsked,mobile=isMobile(s.loc);
+  if(mode==="light")return openLight(v,s);
+  openSheet(`${stampHead(v,fresh,s)}
     <p class="muted" style="text-align:center;margin:0">よければ今日のことを教えてください（どれも任意です）</p>
     <div class="q">ご注文は？<span>いくつでも</span></div>
     ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,o.items,99)}`).join("")}
     <div class="q">それを選んだ決め手は？<span>2つまで</span></div>${chips("reasons",C.reasons,o.reasons,2)}
     <div class="q">どなたと？</div>${chips("with",C.withWhom,[o.with])}
     <div class="q">どんなときに？</div>${chips("scene",C.scenes,[o.scene])}
+    ${mobile||o.rating||o.memo?`<div class="q">好き度</div>${stars(o.rating)}
+    <div class="q">ひとこと感想</div><textarea id="o-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(o.memo||"")}</textarea>`:""}
     ${askProfile?`<div class="q">あなたのこと<span>最初の1回だけ・任意</span></div>${profileFields({})}`:""}
     <button class="btn" id="o-save">記録する</button><button class="btn sub" id="o-skip">${fresh?"今日はスキップ":"閉じる"}</button>`,()=>afterOrder(fresh));
-  const root=$("#sheet");wireChips(root);
+  const root=$("#sheet");wireChips(root);wireStars(root);if($("#p-pref"))$("#p-pref").onchange=e=>e.target.dataset.touched=1;
   $("#o-save").onclick=()=>{
-    s.order={items:picked(root,"items"),reasons:picked(root,"reasons"),with:picked(root,"with")[0]||"",scene:picked(root,"scene")[0]||""};
+    s.order={items:picked(root,"items"),reasons:picked(root,"reasons"),with:picked(root,"with")[0]||"",scene:picked(root,"scene")[0]||"",
+      rating:+(root.querySelector(".stars")?.dataset.val||0),memo:($("#o-memo")?.value||"").trim().slice(0,200)};
     if(askProfile){S.profileAsked=true;const p=readProfile(root);if(p)S.profile=p}
     save();if(askProfile&&S.profile)track("profile",{});track("order",orderExtra(v));closeSheet();afterOrder(fresh);
   };
   $("#o-skip").onclick=()=>{if(askProfile){S.profileAsked=true;save()}closeSheet();afterOrder(fresh)};
+}
+// 店舗の2回目以降：ワンタップで終わる
+function openLight(v,s){
+  const last=lastShopOrder(v);
+  const pick=`<div id="l-pick" ${last?"hidden":""}><div class="q">今日のご注文は？<span>任意</span></div>${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,[],99)}`).join("")}<button class="btn" id="l-save">記録する</button></div>`;
+  openSheet(`${stampHead(v,true,s)}
+    ${last?`<div id="l-ask"><div class="q" style="text-align:center">今日も「${esc(last.items.join("・"))}」ですか？</div>
+      <button class="btn" id="l-same">いつもの</button><button class="btn sub" id="l-diff">ちがうものにした</button></div>`:""}
+    ${pick}<button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
+  const root=$("#sheet");wireChips(root);
+  const done=order=>{s.order=order;save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
+  if(last){$("#l-same").onclick=()=>done({items:last.items.slice(),same:true});$("#l-diff").onclick=()=>{$("#l-ask").hidden=true;$("#l-pick").hidden=false}}
+  $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length){closeSheet();return afterOrder(true)}done({items})};
+  $("#l-skip").onclick=()=>{closeSheet();afterOrder(true)};
 }
 function afterOrder(fresh){render();if(fresh&&counts().avail>0)setTimeout(openRedeemHint,250)}
 function openRedeemHint(){openSheet(`<h3>🎉 特典がたまりました</h3><p class="muted" style="text-align:center">「${esc(C.reward)}」が使えます。<br>今日使うときは、このままスタッフに見せてください。</p>
   <button class="btn" id="r-now">今日使う</button><button class="btn sub" id="r-later">次回に使う</button>`);$("#r-now").onclick=openRedeem;$("#r-later").onclick=closeSheet}
 
 function profileFields(p){return `<div class="grp">年代</div>${chips("age",C.ages,[p.age])}<div class="grp">性別</div>${chips("gender",C.genders,[p.gender])}
-  <div class="grp">お住まい</div><div class="row2"><select id="p-pref"><option value="">都道府県</option>${PREFS.map(x=>`<option${x===p.pref?" selected":""}>${x}</option>`).join("")}</select>
+  <div class="grp">お住まい</div><div class="row2"><select id="p-pref"><option value="">都道府県</option>${PREFS.map(x=>`<option${x===(p.pref||C.defaultPref)?" selected":""}>${x}</option>`).join("")}</select>
   <input type="text" id="p-city" placeholder="市区町村" value="${esc(p.city||"")}"></div>`}
-function readProfile(root){const p={age:picked(root,"age")[0]||"",gender:picked(root,"gender")[0]||"",pref:$("#p-pref").value,city:$("#p-city").value.trim().slice(0,20)};return Object.values(p).some(Boolean)?p:null}
+function readProfile(root){const sel=$("#p-pref"),p={age:picked(root,"age")[0]||"",gender:picked(root,"gender")[0]||"",pref:sel.value,city:$("#p-city").value.trim().slice(0,20)};
+  // 最初から選んである都道府県だけなら、答えていないものとして扱う
+  if(!p.age&&!p.gender&&!p.city&&!sel.dataset.touched)p.pref="";return Object.values(p).some(Boolean)?p:null}
 function openProfile(){openSheet(`<h3>あなたのこと</h3><p class="muted" style="text-align:center">どれも任意です。お店が「どんな方に来ていただいているか」を知るために使います。</p>${profileFields(S.profile||{})}
   <button class="btn" id="p-save">保存する</button><button class="btn sub" id="p-close">閉じる</button>`);
-  const root=$("#sheet");wireChips(root);
+  const root=$("#sheet");wireChips(root);$("#p-pref").onchange=e=>e.target.dataset.touched=1;
   $("#p-save").onclick=()=>{S.profile=readProfile(root);S.profileAsked=true;save();track("profile",{});closeSheet();render()};$("#p-close").onclick=closeSheet}
 
 function openRedeem(){

@@ -9,7 +9,7 @@
  */
 const TZ = "Asia/Tokyo";
 const LOG = "記録", VISITS = "来店一覧", SUM = "集計";
-const LOG_HEAD = ["受信日時","日時","匿名ID","種類","何回目","場所","出店場所","注文","決め手","誰と","シーン","年代","性別","都道府県","市区町村","経路","端末","特典何回目"];
+const LOG_HEAD = ["受信日時","日時","匿名ID","種類","何回目","場所","出店場所","注文","決め手","誰と","シーン","年代","性別","都道府県","市区町村","経路","端末","特典何回目","好き度","感想","いつもの"];
 
 function doPost(e) {
   try {
@@ -18,7 +18,7 @@ function doPost(e) {
     const sh = logSheet_();
     const now = new Date();
     const rows = evs.map(ev => [now, new Date(Number(ev.at || ev.t) || now), s_(ev.id), s_(ev.type), ev.v || "", s_(ev.loc), s_(ev.spot),
-      s_(ev.items), s_(ev.reasons), s_(ev.with), s_(ev.scene), s_(ev.age), s_(ev.gender), s_(ev.pref), s_(ev.city), s_(ev.route), s_(ev.device), ev.n || ""]);
+      s_(ev.items), s_(ev.reasons), s_(ev.with), s_(ev.scene), s_(ev.age), s_(ev.gender), s_(ev.pref), s_(ev.city), s_(ev.route), s_(ev.device), ev.n || "", ev.rating || "", s_(ev.memo), s_(ev.same)]);
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, LOG_HEAD.length).setValues(rows);
   } catch (err) { console.error(err); }
   return ContentService.createTextOutput("ok");
@@ -55,10 +55,10 @@ function refreshAll() {
   const visits = {};
   rows.forEach(r => { const ty = r[H["種類"]]; if (ty !== "stamp" && ty !== "order") return;
     const k = r[H["匿名ID"]] + "#" + r[H["何回目"]];
-    const v = visits[k] || (visits[k] = { id: r[H["匿名ID"]], n: Number(r[H["何回目"]]) || 0, at: r[H["日時"]], loc: "", spot: "", items: "", reasons: "", with: "", scene: "" });
+    const v = visits[k] || (visits[k] = { id: r[H["匿名ID"]], n: Number(r[H["何回目"]]) || 0, at: r[H["日時"]], loc: "", spot: "", items: "", reasons: "", with: "", scene: "", rating: "", memo: "", same: "" });
     if (r[H["場所"]]) v.loc = r[H["場所"]]; if (r[H["出店場所"]]) v.spot = r[H["出店場所"]];
     if (ty === "stamp") v.at = r[H["日時"]];
-    if (ty === "order") { v.items = r[H["注文"]]; v.reasons = r[H["決め手"]]; v.with = r[H["誰と"]]; v.scene = r[H["シーン"]]; } });
+    if (ty === "order") { v.items = r[H["注文"]]; v.reasons = r[H["決め手"]]; v.with = r[H["誰と"]]; v.scene = r[H["シーン"]]; v.rating = r[H["好き度"]] || ""; v.memo = r[H["感想"]] || ""; v.same = r[H["いつもの"]] || ""; } });
   const list = Object.values(visits).sort((a, b) => a.at - b.at);
   const redeems = rows.filter(r => r[H["種類"]] === "redeem").length;
   const opens = new Set(rows.filter(r => r[H["種類"]] === "open").map(r => r[H["匿名ID"]])).size;
@@ -67,8 +67,8 @@ function refreshAll() {
   const W = ["日", "月", "火", "水", "木", "金", "土"];
   const vRows = list.map(v => { const d = new Date(v.at), p = prof[v.id] || ["", "", "", ""];
     return [Utilities.formatDate(d, TZ, "yyyy/MM/dd HH:mm"), W[Number(Utilities.formatDate(d, TZ, "u")) % 7], Utilities.formatDate(d, TZ, "H") + "時台",
-      String(v.id).slice(-6).toUpperCase(), v.n, v.loc, v.spot, v.items, v.reasons, v.with, v.scene, p[0], p[1], p[2], p[3]]; });
-  writeTable_(ss, VISITS, ["日時", "曜日", "時間帯", "お客さん番号", "何回目", "場所", "出店場所", "注文", "決め手", "誰と", "シーン", "年代", "性別", "都道府県", "市区町村"], vRows);
+      String(v.id).slice(-6).toUpperCase(), v.n, v.loc, v.spot, v.items, v.reasons, v.with, v.scene, v.rating, v.memo, v.same, p[0], p[1], p[2], p[3]]; });
+  writeTable_(ss, VISITS, ["日時", "曜日", "時間帯", "お客さん番号", "何回目", "場所", "出店場所", "注文", "決め手", "誰と", "シーン", "好き度", "感想", "いつもの", "年代", "性別", "都道府県", "市区町村"], vRows);
 
   // 集計
   const people = {}; list.forEach(v => (people[v.id] = people[v.id] || []).push(v));
@@ -95,6 +95,15 @@ function refreshAll() {
   block("誰と来たかごとの人気メニュー TOP3", ["誰と", "メニュー"], cross("", v => v.with, v => split(v.items)));
   block("場所ごと", ["場所", "来店回数", "人数"], tally(list.map(v => v.loc + (v.spot ? "（" + v.spot + "）" : ""))).map(([k, n]) =>
     [k, n, new Set(list.filter(v => v.loc + (v.spot ? "（" + v.spot + "）" : "") === k).map(v => v.id)).size]));
+  const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : "-";
+  const rated = list.filter(v => Number(v.rating) > 0);
+  const byItem = {}; rated.forEach(v => split(v.items).forEach(x => (byItem[x] = byItem[x] || []).push(Number(v.rating))));
+  block("メニューごとの好き度（★、主にキッチンカー）", ["メニュー", "平均", "件数"], Object.entries(byItem).sort((a, b) => b[1].length - a[1].length).map(([k, a]) => [k, avg(a), a.length]));
+  const shopLater = list.filter(v => v.loc === "店舗" && v.n > 1 && v.items);
+  block("店舗のリピーター：いつもの率", ["項目", "数"], [["注文を教えてくれた2回目以降の来店", shopLater.length], ["「いつもの」", shopLater.filter(v => v.same).length],
+    ["いつもの率", shopLater.length ? Math.round(shopLater.filter(v => v.same).length / shopLater.length * 100) + "%" : "-"]]);
+  block("感想（新しい順・最大50件）", ["日時・場所", "感想", "好き度"], list.filter(v => v.memo).slice(-50).reverse().map(v =>
+    [Utilities.formatDate(new Date(v.at), TZ, "M/d") + " " + v.loc + (v.spot ? "（" + v.spot + "）" : ""), v.memo, v.rating ? "★" + v.rating : ""]));
   block("時間帯", ["時間帯", "来店回数"], tally(vRows.map(r => r[2])).sort((a, b) => parseInt(a[0]) - parseInt(b[0])));
   block("曜日", ["曜日", "来店回数"], W.map(w => [w, vRows.filter(r => r[1] === w).length]));
   block("誰と", ["誰と", "回数"], tally(list.map(v => v.with)));
