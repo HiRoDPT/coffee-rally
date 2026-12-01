@@ -6,15 +6,21 @@
 <title>スタンプカード</title>
 <meta name="theme-color" content="#f7ede2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Kiwi+Maru:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f7ede2;--card:#fffaf3;--ink:#4a3428;--sub:#8a6f5e;--line:#ead8c6;--berry:#e0567a;--berry-soft:#fbe0e7;--cream:#fff3d6;--crust:#d9a25f;--ok:#3f8f6b}
+:root{--bg:#f4e6c9;--card:#fffaee;--ink:#3a2418;--sub:#85634a;--line:#e6cfa5;--berry:#e4572e;--berry-dark:#b83f1b;--berry-soft:#fde3c8;--cream:#fff0c2;--crust:#f2b01e;--ok:#e4572e}
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Kiwi Maru","Hiragino Maru Gothic ProN","Noto Sans JP",serif;-webkit-text-size-adjust:100%}
 body{padding:0 16px calc(32px + env(safe-area-inset-bottom))}
 main{max-width:460px;margin:0 auto}
 h1{font-size:22px;margin:22px 0 2px;text-align:center;letter-spacing:.04em}
-.tag{text-align:center;color:var(--sub);font-size:13px;margin:0 0 16px}
+.panel h2,.sheet h3,.card-head b,.reward h2,.used,.left b,.btn{font-family:"Dela Gothic One","Kiwi Maru",sans-serif;font-weight:400;letter-spacing:.03em}
+.sign{margin:22px auto 6px;width:max-content;max-width:100%;background:var(--berry);border:5px solid #fff4dc;outline:3px solid var(--berry);border-radius:10px;padding:8px 22px 10px;text-align:center;box-shadow:0 4px 0 var(--berry-dark)}
+.sign small{display:inline-block;background:#fff4dc;color:var(--berry);font:13px/1 "Dela Gothic One",sans-serif;padding:3px 8px;border-radius:3px;letter-spacing:.1em}
+.sign b{display:flex;align-items:center;justify-content:center;gap:2px;font:400 34px/1.15 "Dela Gothic One",sans-serif;color:#fff;margin-top:4px;letter-spacing:.02em}
+.sign b em{font-style:normal;color:#ffd23f}.sign svg{width:30px;height:30px;margin-left:2px}
+.motto{text-align:center;font-size:12px;color:var(--sub);margin:10px 0 0}
+.tag{text-align:center;color:var(--berry-dark);font:14px "Dela Gothic One",sans-serif;letter-spacing:.12em;margin:8px 0 16px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 2px 0 var(--line)}
 .panel h2{font-size:16px;margin:0 0 10px}
 .muted{color:var(--sub);font-size:13px;line-height:1.6}
@@ -22,15 +28,15 @@ h1{font-size:22px;margin:22px 0 2px;text-align:center;letter-spacing:.04em}
 .card-head b{font-size:15px}.card-head span{font-size:12px;color:var(--sub)}
 .slots{display:grid;grid-template-columns:repeat(5,1fr);gap:22px 8px;padding-bottom:6px}
 .slot{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;position:relative;color:var(--line);font-size:13px;background:#fff}
-.slot.on{border:2px solid var(--berry);background:var(--berry-soft)}
+.slot.on{border:2px solid var(--berry-dark);background:var(--berry)}
 .slot.on svg{width:78%;height:78%}
-.slot.last{border-style:solid;border-color:var(--crust);color:var(--crust);font-size:10px;text-align:center;line-height:1.2}
+.slot.last svg{width:62%;height:62%}.slot.last{border-style:solid;border-color:var(--crust);color:var(--berry-dark);background:var(--cream);font-size:10px;text-align:center;line-height:1.2}
 .slot small{position:absolute;bottom:-15px;font-size:9px;color:var(--sub);white-space:nowrap}
 .slot.pop{animation:pop .6s ease-out}
 @keyframes pop{0%{transform:scale(2.2) rotate(-12deg);opacity:0}60%{transform:scale(.9)}100%{transform:scale(1)}}
 .left{margin:22px 0 0;text-align:center;font-size:14px}
 .left b{color:var(--berry);font-size:20px}
-.reward{background:linear-gradient(135deg,#fff3d6,#fbe0e7);border:2px solid var(--berry);text-align:center}
+.reward{background:var(--cream);border:3px solid var(--crust);text-align:center}.reward .crepe{width:64px;height:64px;display:block;margin:0 auto}
 .reward h2{font-size:18px;margin:4px 0}
 .btn{display:block;width:100%;border:0;border-radius:999px;padding:13px 16px;font:700 15px/1.2 inherit;font-family:inherit;background:var(--berry);color:#fff;cursor:pointer;text-align:center;text-decoration:none;margin-top:10px}
 .btn.sub{background:#fff;color:var(--ink);border:1px solid var(--line)}
@@ -56,7 +62,7 @@ select,input[type=text]{font:inherit;font-size:15px;padding:9px 10px;border-radi
 .sheet-bg{position:fixed;inset:0;background:rgba(60,40,30,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .sheet{background:var(--card);width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
 .sheet h3{margin:0 0 4px;font-size:19px;text-align:center}
-.big-stamp{width:96px;height:96px;margin:6px auto 4px;border-radius:50%;background:var(--berry-soft);border:3px solid var(--berry);display:flex;align-items:center;justify-content:center;animation:pop .7s ease-out}
+.big-stamp{width:96px;height:96px;margin:6px auto 4px;border-radius:50%;background:var(--berry);border:3px solid var(--berry-dark);display:flex;align-items:center;justify-content:center;animation:pop .7s ease-out}
 .big-stamp svg{width:76%;height:76%}
 .pin{display:flex;justify-content:center;gap:10px;margin:14px 0}
 .pin i{width:40px;height:48px;border-radius:10px;border:2px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
@@ -73,7 +79,7 @@ a{color:var(--berry)}
 </head>
 <body>
 <main>
-  <h1 id="shop-name"></h1>
+  <h1 class="sign" id="sign"></h1>
   <p class="tag" id="tagline"></p>
   <div id="notice"></div>
   <div id="consent"></div>
@@ -96,7 +102,8 @@ a{color:var(--berry)}
 const C=window.CARD, $=s=>document.querySelector(s);
 const KEY="crepe-card-v1", AKEY="crepe-card-anon", QKEY="crepe-card-outbox";
 const PREFS=["北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"];
-const CREPE=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 24 L32 60 L50 24Z" fill="#e9b673" stroke="#b9803f" stroke-width="2" stroke-linejoin="round"/><path d="M20 30 L32 54 M26 27 L36 48 M44 27 L34 48" stroke="#c98f4e" stroke-width="1.5" fill="none"/><path d="M12 25c0-8 6-13 11-12 2-6 14-6 17 0 6-1 12 4 12 12z" fill="#fffaf0" stroke="#e6d3b3" stroke-width="2"/><circle cx="25" cy="15" r="6" fill="#e0567a"/><path d="M22 10l3 2 3-2" stroke="#4e9a5d" stroke-width="2" fill="none"/><circle cx="39" cy="17" r="4.5" fill="#5b3a2a"/><path d="M33 22c3-3 7-3 9 0" stroke="#5b3a2a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
+const MOON=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M40 8a24 24 0 1 0 16 38A20 20 0 0 1 40 8z" fill="#ffd23f" stroke="#e9a400" stroke-width="2" stroke-linejoin="round"/><path d="M50 12l1.6 3.6 3.9.4-2.9 2.6.8 3.8-3.4-2-3.4 2 .8-3.8-2.9-2.6 3.9-.4z" fill="#fff4dc"/></svg>`;
+const CREPE=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 24 L32 60 L50 24Z" fill="#c99a63" stroke="#8a5f33" stroke-width="2" stroke-linejoin="round"/><path d="M20 30 L32 54 M26 27 L36 48 M44 27 L34 48" stroke="#a97842" stroke-width="1.5" fill="none"/><path d="M12 25c0-8 6-13 11-12 2-6 14-6 17 0 6-1 12 4 12 12z" fill="#fffaf0" stroke="#e6d3b3" stroke-width="2"/><circle cx="25" cy="15" r="6" fill="#e4572e"/><path d="M22 10l3 2 3-2" stroke="#4e9a5d" stroke-width="2" fill="none"/><circle cx="39" cy="17" r="4.5" fill="#5b3a2a"/><path d="M33 22c3-3 7-3 9 0" stroke="#5b3a2a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
 
 function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k)||"null")??d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
@@ -150,18 +157,18 @@ function handleScan(){
 function counts(){const total=S.stamps.length,used=S.redeemed.length,earned=Math.floor(total/C.goal);
   return {total,used,avail:earned-used,cardNo:used+1,onCard:Math.min(C.goal,total-used*C.goal),extra:Math.max(0,total-(used+1)*C.goal)}}
 function render(popIdx){
-  $("#shop-name").textContent=C.shop;$("#tagline").textContent=C.tagline;document.title=C.shop+" "+C.tagline;
+  $("#sign").innerHTML=`<small>${esc(C.signTop||"")}</small><b>${esc((C.signName||[C.shop])[0])}<em>${esc((C.signName||[])[1]||"")}</em>${MOON}</b>`;$("#tagline").textContent=C.tagline;document.title=C.shop+" "+C.tagline;
   const c=counts();
   let slots="";for(let i=0;i<C.goal;i++){const s=S.stamps[(c.cardNo-1)*C.goal+i];
-    slots+=s?`<div class="slot on${popIdx===(c.cardNo-1)*C.goal+i+1?" pop":""}">${CREPE}<small>${fmt(s.t)}</small></div>`
-            :`<div class="slot${i===C.goal-1?" last":""}">${i===C.goal-1?"🎁<br>特典":i+1}</div>`}
+    slots+=s?`<div class="slot on${popIdx===(c.cardNo-1)*C.goal+i+1?" pop":""}">${MOON}<small>${fmt(s.t)}</small></div>`
+            :`<div class="slot${i===C.goal-1?" last":""}">${i===C.goal-1?CREPE:i+1}</div>`}
   $("#card").innerHTML=`<div class="card-head"><b>${c.cardNo}枚目のカード</b><span>これまで ${c.total} 回来店</span></div><div class="slots">${slots}</div>
     ${c.onCard<C.goal?`<p class="left">あと <b>${C.goal-c.onCard}</b> 個で「${esc(C.reward)}」</p>`:`<p class="left">カードがいっぱいになりました🎉${c.extra?`<br><span class="muted">次のカードに ${c.extra} 個たまっています</span>`:""}</p>`}`;
-  $("#reward").innerHTML=c.avail>0?`<section class="panel reward"><div class="muted">特典が使えます</div><h2>🎁 ${esc(C.reward)}</h2>
+  $("#reward").innerHTML=c.avail>0?`<section class="panel reward"><div class="muted">特典が使えます</div><span class="crepe">${CREPE}</span><h2>${esc(C.reward)}</h2>
     <p class="muted">お会計のときにスタッフへこの画面を見せてください。</p><button class="btn" id="use">特典を使う</button></section>`:"";
   if(c.avail>0)$("#use").onclick=openRedeem;
   renderConsent();renderFavs();renderHistory();renderAbout();
-  $("#foot").textContent=C.shop;
+  $("#foot").innerHTML=`${C.motto?`<p class="motto">${esc(C.motto)}</p>`:""}${esc(C.shop)}`;
 }
 function renderConsent(){
   if(S.consent!==null||!C.trackUrl){$("#consent").innerHTML="";return}
@@ -221,7 +228,7 @@ function lastShopOrder(v){for(let i=v-2;i>=0;i--){const x=S.stamps[i];if(!isMobi
 function stars(val){return `<div class="stars" data-name="rating">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-pressed="${n<=(val||0)}">★</button>`).join("")}</div>`}
 function wireStars(root){const g=root.querySelector(".stars");if(!g)return;g.querySelectorAll("button").forEach(b=>b.onclick=()=>{const n=+b.dataset.n,cur=+(g.dataset.val||0),to=cur===n?0:n;g.dataset.val=to;
   g.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.n<=to)))});const on=g.querySelectorAll('[aria-pressed=true]').length;g.dataset.val=on}
-function stampHead(v,fresh,s){return fresh?`<div class="big-stamp">${CREPE}</div><h3>スタンプを押しました！</h3><p class="muted" style="text-align:center;margin:0 0 6px">${v}回目のご来店です。ありがとうございます。${s.spot?`<br>${esc(locName(s.loc))}（${esc(s.spot)}）`:""}</p>`:`<h3>${fmtFull(s.t)} のご注文</h3>`}
+function stampHead(v,fresh,s){return fresh?`<div class="big-stamp">${MOON}</div><h3>スタンプを押しました！</h3><p class="muted" style="text-align:center;margin:0 0 6px">${v}回目のご来店です。ありがとうございます。${s.spot?`<br>${esc(locName(s.loc))}（${esc(s.spot)}）`:""}</p>`:`<h3>${fmtFull(s.t)} のご注文</h3>`}
 function openOrder(v,fresh){
   const s=S.stamps[v-1],o=s.order||{},mode=orderMode(v,fresh),askProfile=fresh&&!S.profile&&!S.profileAsked,mobile=isMobile(s.loc);
   if(mode==="light")return openLight(v,s);

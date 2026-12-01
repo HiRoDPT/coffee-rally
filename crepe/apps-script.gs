@@ -99,7 +99,7 @@ function refreshAll() {
   const rated = list.filter(v => Number(v.rating) > 0);
   const byItem = {}; rated.forEach(v => split(v.items).forEach(x => (byItem[x] = byItem[x] || []).push(Number(v.rating))));
   block("メニューごとの好き度（★、主にキッチンカー）", ["メニュー", "平均", "件数"], Object.entries(byItem).sort((a, b) => b[1].length - a[1].length).map(([k, a]) => [k, avg(a), a.length]));
-  const shopLater = list.filter(v => v.loc === "店舗" && v.n > 1 && v.items);
+  const shopLater = list.filter(v => v.loc.indexOf("キッチンカー") < 0 && v.n > 1 && v.items);
   block("店舗のリピーター：いつもの率", ["項目", "数"], [["注文を教えてくれた2回目以降の来店", shopLater.length], ["「いつもの」", shopLater.filter(v => v.same).length],
     ["いつもの率", shopLater.length ? Math.round(shopLater.filter(v => v.same).length / shopLater.length * 100) + "%" : "-"]]);
   block("感想（新しい順・最大50件）", ["日時・場所", "感想", "好き度"], list.filter(v => v.memo).slice(-50).reverse().map(v =>
