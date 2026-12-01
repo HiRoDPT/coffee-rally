@@ -92,6 +92,7 @@ a{color:var(--berry)}
   </section>
   <section class="panel" id="favs" hidden></section>
   <section class="panel" id="history" hidden></section>
+  <section class="panel" id="keep"></section>
   <section class="panel" id="about"></section>
   <footer id="foot"></footer>
 </main>
@@ -108,9 +109,9 @@ const CREPE=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 24 L32 60 
 
 function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k)||"null")??d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
-function load(){const s=lsGet(KEY,null)||{};return {stamps:s.stamps||[],redeemed:s.redeemed||[],profile:s.profile||null,profileAsked:!!s.profileAsked,consent:s.consent??null}}
+function load(){const s=lsGet(KEY,null)||{};return {stamps:s.stamps||[],redeemed:s.redeemed||[],profile:s.profile||null,profileAsked:!!s.profileAsked,consent:s.consent??null,bk:s.bk||""}}
 let S=load();
-function save(){lsSet(KEY,S)}
+function save(quiet){lsSet(KEY,S);if(!quiet)queueSync()}
 function anonId(){let id=lsGet(AKEY,"");if(!id){id=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-6);lsSet(AKEY,id)}return id}
 const locName=id=>(C.locations.find(l=>l.id===id)||{name:id}).name;
 const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}`};
@@ -147,7 +148,7 @@ function handleScan(){
   if(!C.locations.some(l=>l.id===loc)||qrSig(loc,day,spot)!==k)return {err:"このQRは読み取れませんでした。お店の画面に出ているQRをもう一度読んでください。"};
   if(day!==ymd())return {err:"このQRは別の日のものです。お店の画面に出ている今日のQRを読んでください。"};
   // 1来店1個。同じQRをその場で読み直しても増えないよう、前のスタンプから少し時間をあける
-  const gap=(C.minGapHours??3)*3600e3,last=S.stamps[S.stamps.length-1];
+  const gap=(C.minGapHours??3)*3600e3,last=S.stamps.filter(x=>!x.manual).pop();
   if(last&&Date.now()-last.t<gap)return {info:"このご来店のスタンプはもう押してあります。また来てくださいね。"};
   S.stamps.push({t:Date.now(),loc,spot,order:null});save();
   const v=S.stamps.length;track("stamp",{v,loc:locName(loc),spot});
@@ -175,7 +176,7 @@ function render(popIdx){
   $("#reward").innerHTML=c.avail>0?`<section class="panel reward"><div class="muted">特典が使えます${c.avail>1?`（${c.avail}枚）`:""}</div><span class="crepe">${CREPE}</span><h2>${esc(C.reward)}</h2>
     <p class="muted">お会計のときにスタッフへこの画面を見せてください。</p><button class="btn" id="use">特典を使う</button></section>`:"";
   if(c.avail>0)$("#use").onclick=openRedeem;
-  renderConsent();renderFavs();renderHistory();renderAbout();
+  renderConsent();renderFavs();renderHistory();renderKeep();renderAbout();
   $("#foot").innerHTML=`${C.motto?`<p class="motto">${esc(C.motto)}</p>`:""}${esc(C.shop)}`;
 }
 function renderConsent(){
@@ -208,10 +209,12 @@ function renderAbout(){
     ${C.trackUrl?`<div class="switch"><button class="chip" id="a-yes" aria-pressed="${S.consent===true}">協力する</button><button class="chip" id="a-no" aria-pressed="${S.consent===false}">送らない</button></div>`:""}
     <p class="muted" style="margin-top:10px">あなたのこと：${p?esc([p.age,p.gender,p.pref,p.city].filter(Boolean).join("・"))||"未回答":"未回答"}</p>
     <button class="btn sub small" id="a-prof">${p?"変える":"答える"}</button>
-    <button class="btn sub small" id="a-del" style="margin-left:6px">カードを消す</button>`;
+    <button class="btn sub small" id="a-del" style="margin-left:6px">カードを消す</button>
+    <p style="margin:14px 0 0;text-align:right"><a href="#" id="a-staff" style="font-size:12px;color:var(--sub)">スタッフ用：スタンプを直す</a></p>`;
+  $("#a-staff").onclick=e=>{e.preventDefault();askPin("スタッフの方へ","スタンプを直すには、スタッフ番号（4桁）を入れてください。",openFix)};
   if(C.trackUrl){$("#a-yes").onclick=()=>setConsent(true);$("#a-no").onclick=()=>setConsent(false)}
   $("#a-prof").onclick=openProfile;
-  $("#a-del").onclick=()=>{if(confirm("このスマホのスタンプと記録をすべて消します。お店に送った記録も集計から外します。元に戻せません。よろしいですか？")){track("delete",{});flush();localStorage.removeItem(KEY);localStorage.removeItem(AKEY);S=load();render()}};
+  $("#a-del").onclick=()=>{if(confirm("このスマホのスタンプと記録をすべて消します。お店に送った記録も集計から外します。元に戻せません。よろしいですか？")){track("delete",{});flush();const bk=S.bk;localStorage.removeItem(KEY);localStorage.removeItem(AKEY);S=load();if(bk)cardCall({action:"unlink",bk}).catch(()=>{});render()}};
 }
 function note(kind,msg){$("#notice").innerHTML=msg?`<div class="notice ${kind}">${esc(msg)}</div>`:""}
 
@@ -289,22 +292,85 @@ function openProfile(){openSheet(`<h3>あなたのこと</h3><p class="muted" st
   const root=$("#sheet");wireChips(root);$("#p-pref").onchange=e=>e.target.dataset.touched=1;
   $("#p-save").onclick=()=>{S.profile=readProfile(root);S.profileAsked=true;save();track("profile",{});closeSheet();render()};$("#p-close").onclick=closeSheet}
 
-function openRedeem(){
+function askPin(title,msg,onOk){
   let code="";
   const draw=()=>{$("#pin").innerHTML=[0,1,2,3].map(i=>`<i>${code[i]?"●":""}</i>`).join("")};
-  openSheet(`<h3>スタッフの方へ</h3><p class="muted" style="text-align:center">「${esc(C.reward)}」をお渡ししたら、<br>スタッフ番号（4桁）を入れて使用済みにしてください。</p>
+  openSheet(`<h3>${esc(title)}</h3><p class="muted" style="text-align:center">${msg}</p>
     <div class="pin" id="pin"></div><div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"←"].map(k=>`<button type="button" ${k===""?"disabled style=visibility:hidden":""} data-k="${k}">${k}</button>`).join("")}</div>
     <p id="pin-msg" class="muted" style="text-align:center;min-height:1.5em"></p><button class="btn sub" id="pin-close">閉じる</button>`);
   draw();$("#pin-close").onclick=closeSheet;
   document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.k;if(k==="←")code=code.slice(0,-1);else if(code.length<4)code+=k;draw();
-    if(code.length===4){if(code===String(C.staffPin)){redeem()}else{$("#pin-msg").textContent="番号がちがいます";code="";setTimeout(draw,300)}}
+    if(code.length===4){if(code===String(C.staffPin)){onOk()}else{$("#pin-msg").textContent="番号がちがいます";code="";setTimeout(draw,300)}}
   });
+}
+function openRedeem(){askPin("スタッフの方へ",`「${esc(C.reward)}」をお渡ししたら、<br>スタッフ番号（4桁）を入れて使用済みにしてください。`,redeem)}
+// スタッフ用：データが消えたお客さんのスタンプを手で戻す（来店としては数えない）
+function openFix(){
+  let n=S.stamps.length;const base=n;
+  const draw=()=>{$("#fx-n").textContent=n;$("#fx-d").textContent=n===base?"":`（${n>base?"+":""}${n-base}）`};
+  openSheet(`<h3>スタンプを直す</h3><p class="muted" style="text-align:center">スタンプの数を合わせて「保存」を押してください。<br>手で足した分は来店の集計には入りません。</p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:18px;margin:16px 0"><button class="btn sub small" id="fx-m" style="font-size:22px;width:56px">−</button>
+    <div style="text-align:center"><b id="fx-n" style="font-size:40px"></b><div id="fx-d" class="muted"></div></div><button class="btn sub small" id="fx-p" style="font-size:22px;width:56px">＋</button></div>
+    <button class="btn" id="fx-save">保存</button><button class="btn sub" id="fx-close">閉じる</button>`);
+  draw();$("#fx-m").onclick=()=>{if(n>0)n--;draw()};$("#fx-p").onclick=()=>{n++;draw()};$("#fx-close").onclick=closeSheet;
+  $("#fx-save").onclick=()=>{const d=n-base,t=Date.now();
+    if(d>0)for(let i=0;i<d;i++)S.stamps.push({t:t-(d-i)*1000,loc:C.locations[0].id,spot:"",order:null,manual:true});
+    if(d<0)S.stamps.splice(S.stamps.length+d,-d);
+    S.redeemed=S.redeemed.slice(0,Math.floor(S.stamps.length/C.goal));
+    if(d<0)replaceNext=true;save();if(d)track("fix",{n:d});closeSheet();render();note("ok",`スタンプを${Math.abs(d)}個${d>=0?"足し":"減らし"}ました。`)};
 }
 function redeem(){
   const t=Date.now();S.redeemed.push({t});save();track("redeem",{v:S.stamps.length,n:S.redeemed.length});
   openSheet(`<div class="used">使用済み</div><p style="text-align:center;font-size:18px;margin:6px 0">${esc(C.reward)}</p><p class="muted" style="text-align:center">${fmtFull(t)}<br>${S.redeemed.length}回目の特典です。ありがとうございました！</p><button class="btn" id="u-ok">閉じる</button>`);
   $("#u-ok").onclick=()=>{closeSheet();render()};
+}
+
+/* ---------- カードを守る：Googleでログイン（任意）＋ホーム画面に追加 ---------- */
+// お店のシートには、GoogleのIDを合言葉で別の記号に変えたもの（控え番号）とカードの中身だけを残す。名前・メールは保存しない
+const IN_APP=/Line\/|Instagram|FBAN|FBAV/i.test(navigator.userAgent);
+const STANDALONE=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const IS_IOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+async function cardCall(body){
+  const r=await fetch(C.trackUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body)});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||"failed");return j}
+const cardData=()=>({stamps:S.stamps,redeemed:S.redeemed,profile:S.profile});
+function applyCard(j){
+  S.bk=j.bk||S.bk;S.stamps=j.card.stamps||[];S.redeemed=j.card.redeemed||[];if(j.card.profile){S.profile=j.card.profile;S.profileAsked=true}
+  if(j.aid)lsSet(AKEY,j.aid);save(true);render()}
+let syncTimer=null,replaceNext=false;
+function queueSync(){if(!S.bk||!C.trackUrl)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1500)}
+async function syncNow(){if(!S.bk)return;const replace=replaceNext;replaceNext=false;try{applyCard(await cardCall({action:"sync",bk:S.bk,aid:anonId(),card:cardData(),replace}))}catch(e){}}
+async function onGoogle(resp){
+  note("ok","Googleで確認しています…");
+  try{const before=S.stamps.length;const j=await cardCall({action:"link",credential:resp.credential,aid:anonId(),card:cardData()});applyCard(j);
+    note("ok",S.stamps.length>before?`カードを戻しました（スタンプ ${S.stamps.length} 個）。`:"このカードをGoogleアカウントで守りました。")}
+  catch(e){note("err","うまくつながりませんでした。少し時間をおいてもう一度お試しください。")}
+}
+function renderKeep(){
+  const el=$("#keep"),g=!!(C.googleClientId&&C.trackUrl);
+  const a2hs=!STANDALONE&&!lsGet("crepe-card-a2hs-hide",0);
+  if(!g&&!a2hs){el.hidden=true;return}el.hidden=false;
+  el.innerHTML=`<h2>カードをなくさないために</h2>
+    ${g?(S.bk?`<p class="muted">✓ Googleアカウントで守られています。スマホのデータが消えても、機種を変えても、もう一度ログインすればカードが戻ります。</p>
+        <button class="btn sub small" id="k-off">Google連携を外す</button>`
+      :`<p class="muted">Googleでログインしておくと、スマホのデータが消えたり機種を変えたりしても、カードを戻せます。<b>お名前やメールアドレスはお店に保存しません。</b>前のスマホで連携していた方も、ログインするとカードが戻ります。</p>
+        ${IN_APP?`<p class="notice err" style="margin:8px 0 0">LINEやInstagramの中の画面ではGoogleログインが使えません。右上のメニューから「ブラウザで開く」を選んでください。</p>`:`<div id="g-btn" style="display:flex;justify-content:center;margin-top:10px;min-height:44px"></div>`}`):""}
+    ${a2hs?`<div style="${g?"border-top:1px dashed var(--line);margin-top:14px;padding-top:12px":""}"><p class="muted" style="margin:0"><b>ホーム画面に追加</b>すると、アプリのようにすぐ開けて、カードも消えにくくなります。<br>${IS_IOS?"Safariの下の共有ボタン（□↑）→「ホーム画面に追加」":"Chromeの右上のメニュー（︙）→「ホーム画面に追加」"}</p>
+      <button class="btn sub small" id="k-hide" style="margin-top:8px">追加した・閉じる</button></div>`:""}`;
+  if(a2hs)$("#k-hide").onclick=()=>{lsSet("crepe-card-a2hs-hide",1);renderKeep()};
+  if(g&&S.bk)$("#k-off").onclick=async()=>{if(!confirm("Google連携を外します。お店のシートに控えていたカードも消えます。このスマホのカードはそのまま残ります。"))return;
+    try{await cardCall({action:"unlink",bk:S.bk})}catch(e){}S.bk="";save(true);render();note("ok","Google連携を外しました。")};
+  if(g&&!S.bk&&!IN_APP)drawGoogle();
+}
+let gsiLoading=null;
+function drawGoogle(){
+  const go=()=>{const el=$("#g-btn");if(!el||!window.google?.accounts?.id)return;
+    google.accounts.id.initialize({client_id:C.googleClientId,callback:onGoogle,ux_mode:"popup",auto_select:false,itp_support:true});
+    google.accounts.id.renderButton(el,{theme:"outline",size:"large",shape:"pill",text:"signin_with",locale:"ja",width:260})};
+  if(window.google?.accounts?.id)return go();
+  if(!gsiLoading){gsiLoading=new Promise(r=>{const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=r;document.head.appendChild(sc)})}
+  gsiLoading.then(go);
 }
 
 /* ---------- はじめ ---------- */
@@ -315,6 +381,7 @@ if(r&&r.err)note("err",r.err);else if(r&&r.info)note("ok",r.info);
 openDay();
 if(r&&r.stamped)setTimeout(()=>openOrder(r.stamped,true),700);
 flush();
+if(S.bk)syncNow();
 </script>
 </body>
 </html>

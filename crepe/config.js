@@ -9,10 +9,11 @@ window.CARD = {
   reward: "クレープ1個無料",              // 特典の中身
   staffPin: "1234",                      // 特典を「使用済み」にするときにスタッフが入れる4桁
   secret: "change-me-crepe",             // 日替わりQRの合言葉（お店ごとに好きな文字に変える）
-  trackUrl: "",
+  trackUrl: "",                          // 集計シートの Apps Script ウェブアプリURL（空なら送らない）
+  googleClientId: "",                    // 「Googleでログイン」用のクライアントID（空ならボタンを出さない）。手順は GOOGLE設定手順.md
   defaultPref: "長野県",                  // お住まいの最初の選択
   minGapHours: 3,                        // 1来店1個。前のスタンプからこの時間がたてば同じ日でも押せる
-  shopDeepEvery: 5,                      // 店舗では1回目と、この回数ごとだけくわしく聞く（ほかは「いつもの？」だけ）                          // 集計シートの Apps Script ウェブアプリURL（空なら送らない）
+  shopDeepEvery: 5,                      // 店舗では1回目と、この回数ごとだけくわしく聞く（ほかは「いつもの？」だけ）
 
   // 販売する場所。キッチンカーは毎日の出店場所をスタッフ画面で入れます。
   locations: [
