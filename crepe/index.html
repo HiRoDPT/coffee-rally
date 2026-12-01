@@ -57,6 +57,7 @@ select,input[type=text]{font:inherit;font-size:15px;padding:9px 10px;border-radi
 .hist .b .o{color:var(--ink)}.hist .b .m{color:var(--sub);font-size:12px}
 .fav{display:flex;flex-wrap:wrap;gap:6px}
 .fav span{background:var(--cream);border-radius:10px;padding:5px 10px;font-size:13px}
+.past{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}.past .muted{margin-right:4px}
 .notice{border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.6}
 .notice.err{background:#fde8e4;color:#8a2c1b}.notice.ok{background:#e2f2ea;color:#245c43}
 .sheet-bg{position:fixed;inset:0;background:rgba(60,40,30,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
@@ -154,17 +155,24 @@ function handleScan(){
 }
 
 /* ---------- 画面 ---------- */
+// カードは特典を使ったかどうかに関係なく、満タンになったら次のカードへ進む。特典はチケットとして別に残る
 function counts(){const total=S.stamps.length,used=S.redeemed.length,earned=Math.floor(total/C.goal);
-  return {total,used,avail:earned-used,cardNo:used+1,onCard:Math.min(C.goal,total-used*C.goal),extra:Math.max(0,total-(used+1)*C.goal)}}
+  // ちょうど満タンになったときは、そのカードを見せたまま「次から2枚目」と伝える
+  const justFull=total>0&&total%C.goal===0, cardNo=justFull?earned:earned+1;
+  return {total,used,earned,avail:earned-used,cardNo,justFull,onCard:total-(cardNo-1)*C.goal}}
+function slotsHtml(cardNo,popIdx){let h="";for(let i=0;i<C.goal;i++){const idx=(cardNo-1)*C.goal+i,s=S.stamps[idx];
+  h+=s?`<div class="slot on${popIdx===idx+1?" pop":""}">${MOON}<small>${fmt(s.t)}</small></div>`:`<div class="slot${i===C.goal-1?" last":""}">${i===C.goal-1?CREPE:i+1}</div>`}return h}
+function pastCards(c){const done=c.cardNo-1;if(done<1)return "";
+  return `<div class="past"><span class="muted">これまでのカード</span>${Array.from({length:done},(_,k)=>`<button type="button" class="chip" data-card="${k+1}">${k+1}枚目 ${k<c.used?"✓使用済み":"🎫未使用"}</button>`).join("")}</div>`}
+function openCard(n){const used=n<=S.redeemed.length;openSheet(`<h3>${n}枚目のカード</h3><div class="slots" style="margin:14px 0 8px">${slotsHtml(n)}</div>
+  <p class="muted" style="text-align:center">${used?`特典は ${fmt(S.redeemed[n-1].t)} に使いました`:"特典はまだ使っていません"}</p><button class="btn sub" id="pc-close">閉じる</button>`);$("#pc-close").onclick=closeSheet}
 function render(popIdx){
   $("#sign").innerHTML=`<small>${esc(C.signTop||"")}</small><b>${esc((C.signName||[C.shop])[0])}<em>${esc((C.signName||[])[1]||"")}</em>${MOON}</b>`;$("#tagline").textContent=C.tagline;document.title=C.shop+" "+C.tagline;
   const c=counts();
-  let slots="";for(let i=0;i<C.goal;i++){const s=S.stamps[(c.cardNo-1)*C.goal+i];
-    slots+=s?`<div class="slot on${popIdx===(c.cardNo-1)*C.goal+i+1?" pop":""}">${MOON}<small>${fmt(s.t)}</small></div>`
-            :`<div class="slot${i===C.goal-1?" last":""}">${i===C.goal-1?CREPE:i+1}</div>`}
-  $("#card").innerHTML=`<div class="card-head"><b>${c.cardNo}枚目のカード</b><span>これまで ${c.total} 回来店</span></div><div class="slots">${slots}</div>
-    ${c.onCard<C.goal?`<p class="left">あと <b>${C.goal-c.onCard}</b> 個で「${esc(C.reward)}」</p>`:`<p class="left">カードがいっぱいになりました🎉${c.extra?`<br><span class="muted">次のカードに ${c.extra} 個たまっています</span>`:""}</p>`}`;
-  $("#reward").innerHTML=c.avail>0?`<section class="panel reward"><div class="muted">特典が使えます</div><span class="crepe">${CREPE}</span><h2>${esc(C.reward)}</h2>
+  $("#card").innerHTML=`<div class="card-head"><b>${c.cardNo}枚目のカード</b><span>これまで ${c.total} 回来店</span></div><div class="slots">${slotsHtml(c.cardNo,popIdx)}</div>
+    ${c.justFull?`<p class="left">${c.cardNo}枚目が満タンになりました🎉<br><span class="muted">次のご来店から ${c.cardNo+1}枚目のカードになります</span></p>`:`<p class="left">あと <b>${C.goal-c.onCard}</b> 個で「${esc(C.reward)}」</p>`}${pastCards(c)}`;
+  document.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>openCard(+b.dataset.card));
+  $("#reward").innerHTML=c.avail>0?`<section class="panel reward"><div class="muted">特典が使えます${c.avail>1?`（${c.avail}枚）`:""}</div><span class="crepe">${CREPE}</span><h2>${esc(C.reward)}</h2>
     <p class="muted">お会計のときにスタッフへこの画面を見せてください。</p><button class="btn" id="use">特典を使う</button></section>`:"";
   if(c.avail>0)$("#use").onclick=openRedeem;
   renderConsent();renderFavs();renderHistory();renderAbout();
@@ -266,8 +274,8 @@ function openLight(v,s){
   $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length){closeSheet();return afterOrder(true)}done({items})};
   $("#l-skip").onclick=()=>{closeSheet();afterOrder(true)};
 }
-function afterOrder(fresh){render();if(fresh&&counts().avail>0)setTimeout(openRedeemHint,250)}
-function openRedeemHint(){openSheet(`<h3>🎉 特典がたまりました</h3><p class="muted" style="text-align:center">「${esc(C.reward)}」が使えます。<br>今日使うときは、このままスタッフに見せてください。</p>
+function afterOrder(fresh){render();const c=counts();if(fresh&&c.justFull&&c.avail>0)setTimeout(openRedeemHint,250)}
+function openRedeemHint(){openSheet(`<h3>🎉 カードが満タンになりました</h3><p class="muted" style="text-align:center">「${esc(C.reward)}」の特典がつきました。<br>次のご来店からは${counts().cardNo+1}枚目のカードになります。特典は次回以降でも使えます。<br>今日使うときは、このままスタッフに見せてください。</p>
   <button class="btn" id="r-now">今日使う</button><button class="btn sub" id="r-later">次回に使う</button>`);$("#r-now").onclick=openRedeem;$("#r-later").onclick=closeSheet}
 
 function profileFields(p){return `<div class="grp">年代</div>${chips("age",C.ages,[p.age])}<div class="grp">性別</div>${chips("gender",C.genders,[p.gender])}
@@ -295,7 +303,7 @@ function openRedeem(){
 }
 function redeem(){
   const t=Date.now();S.redeemed.push({t});save();track("redeem",{v:S.stamps.length,n:S.redeemed.length});
-  openSheet(`<div class="used">使用済み</div><p style="text-align:center;font-size:18px;margin:6px 0">${esc(C.reward)}</p><p class="muted" style="text-align:center">${fmtFull(t)}<br>${S.redeemed.length}回目の特典です。ありがとうございました！</p><button class="btn" id="u-ok">新しいカードへ</button>`);
+  openSheet(`<div class="used">使用済み</div><p style="text-align:center;font-size:18px;margin:6px 0">${esc(C.reward)}</p><p class="muted" style="text-align:center">${fmtFull(t)}<br>${S.redeemed.length}回目の特典です。ありがとうございました！</p><button class="btn" id="u-ok">閉じる</button>`);
   $("#u-ok").onclick=()=>{closeSheet();render()};
 }
 
