@@ -291,8 +291,8 @@ function openOrder(v,fresh){
     <div class="q">それを選んだ決め手は？<span>2つまで</span></div>${chips("reasons",C.reasons,o.reasons,2)}
     <div class="q">どなたと？</div>${chips("with",C.withWhom,[o.with])}
     <div class="q">どんなときに？</div>${chips("scene",C.scenes,[o.scene])}
-    ${mobile||o.rating||o.memo?`<div class="q">好き度</div>${stars(o.rating)}
-    <div class="q">ひとこと感想</div><textarea id="o-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(o.memo||"")}</textarea>`:""}
+    ${mobile||o.rating?`<div class="q">好き度</div>${stars(o.rating)}`:""}
+    <div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="o-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(o.memo||"")}</textarea>
     ${askProfile?`<div class="q">あなたのこと<span>最初の1回だけ・任意</span></div>${profileFields({})}`:""}
     <button class="btn" id="o-save">記録する</button><button class="btn sub" id="o-skip">${fresh?"今日はスキップ":"閉じる"}</button>`,()=>afterOrder(fresh));
   const root=$("#sheet");wireChips(root);wireStars(root);if($("#p-pref"))$("#p-pref").onchange=e=>e.target.dataset.touched=1;
@@ -308,8 +308,9 @@ const orderText=o=>(o.items||[]).map(x=>(o.qty||{})[x]>1?x+"×"+o.qty[x]:x).join
 // 店舗の2回目以降で、注文をスタッフが入れてあるとき：聞くことはないので、スタンプと照合番号だけ見せる
 function openStaffDone(v,s){
   openSheet(`${stampHead(v,true,s)}<div class="q" style="text-align:center">今日のご注文</div><p class="staff-order">${esc(orderText(s.order))}</p>
+    <div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="sd-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(s.order.memo||"")}</textarea>
     <button class="btn" id="sd-ok">閉じる</button>`,()=>afterOrder(true));
-  $("#sd-ok").onclick=()=>{closeSheet();afterOrder(true)};
+  $("#sd-ok").onclick=()=>{const m=($("#sd-memo").value||"").trim().slice(0,200);if(m){s.order.memo=m;save();track("order",orderExtra(v))}closeSheet();afterOrder(true)};
 }
 // 店舗の2回目以降：メニューを並べ、前回のご注文に印をつけておく。同じならそのまま1タップで記録（メニュー名で残る）
 function openLight(v,s){
@@ -318,11 +319,12 @@ function openLight(v,s){
     <div class="q">今日のご注文は？<span>任意</span></div>
     ${last?`<p class="muted" style="margin:-4px 0 8px">前回と同じものに印をつけています。ちがうときはタップで変えてください。</p>`:""}
     ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,pre,99)}`).join("")}
+    <div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="l-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(""||"")}</textarea>
     <button class="btn" id="l-save">これにしました</button><button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
   const root=$("#sheet");wireChips(root);
-  $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length){closeSheet();return afterOrder(true)}
+  $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length&&!($("#l-memo").value||"").trim()){closeSheet();return afterOrder(true)}
     const same=!!last&&items.length===pre.length&&items.every(x=>pre.includes(x));
-    s.order={items,same};save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
+    s.order={items,same,memo:($("#l-memo").value||"").trim().slice(0,200)};save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
   $("#l-skip").onclick=()=>{closeSheet();afterOrder(true)};
 }
 function afterOrder(fresh){render();if(fresh&&DRIVE_MODE&&S.drive&&!(dToken&&Date.now()<dExp))driveConnect(true);const c=counts();if(fresh&&c.justFull&&c.avail>0)setTimeout(openRedeemHint,250)}
