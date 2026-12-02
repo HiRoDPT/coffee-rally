@@ -10,5 +10,5 @@ function stampUrl(loc,day,spot,order,code){const u=new URL("index.html",location
   u.searchParams.set("k",qrSig(loc,day,(spot||"")+(order||code?"|"+(order||"")+"|"+(code||""):"")));return u.href}
 // メニューを1列に並べたもの（番号でQRに入れる）
 function menuFlat(){return CARD.menu.flatMap(g=>g.items)}
-function decodeOrder(o){const flat=menuFlat(),out=[];String(o||"").split(".").forEach(p=>{const [i,n]=p.split("x");const name=flat[+i];if(name)out.push({name,n:Math.max(1,Math.min(99,+n||1))})});return out}
+function decodeOrder(o){const flat=menuFlat(),out=[];String(o||"").split(".").filter(Boolean).forEach(p=>{const [i,n]=p.split("x");const name=flat[+i];if(name)out.push({name,n:Math.max(1,Math.min(99,+n||1))})});return out}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
