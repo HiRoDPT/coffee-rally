@@ -183,7 +183,7 @@ function handleScan(){
   // 印刷して貼るQRは d=always（日付なし）。スタッフ画面の日替わりQRはその日だけ
   if(day!=="always"&&day!==ymd())return {err:"このQRは別の日のものです。お店のQRをもう一度読んでください。"};
   // 1来店1個。同じQRをその場で読み直しても増えないよう、前のスタンプから少し時間をあける
-  const gap=(C.minGapHours??3)*3600e3,last=S.stamps.filter(x=>!x.manual).pop();
+  const gap=(C.minGapHours??1)*3600e3,last=S.stamps.filter(x=>!x.manual).pop();
   if(last&&Date.now()-last.t<gap)return {info:"このご来店のスタンプはもう押してあります。また来てくださいね。"};
   // 照合番号：お店の紙の伝票に書き写して、シートの来店と1件ずつ突き合わせるための3桁
   //   スタッフ画面で注文を押したQRなら、その番号と注文をそのまま使う
