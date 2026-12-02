@@ -15,7 +15,7 @@ const TZ = "Asia/Tokyo";
 const GOOGLE_CLIENT_ID = "";   // 例: 1234567890-xxxx.apps.googleusercontent.com
 const CARDS = "カード控え", CARDS_HEAD = ["控え番号", "匿名ID", "スタンプ数", "特典を使った数", "更新日時", "カード"];
 const LOG = "記録", VISITS = "来店一覧", SUM = "集計";
-const LOG_HEAD = ["受信日時","日時","匿名ID","種類","何回目","場所","出店場所","注文","決め手","誰と","シーン","年代","性別","都道府県","市区町村","経路","端末","特典何回目","好き度","感想","いつもの"];
+const LOG_HEAD = ["受信日時","日時","匿名ID","種類","何回目","場所","出店場所","注文","決め手","誰と","シーン","年代","性別","都道府県","市区町村","経路","端末","特典何回目","好き度","感想","いつもの","照合番号","注文の入力"];
 
 function doPost(e) {
   try {
@@ -25,7 +25,7 @@ function doPost(e) {
     const sh = logSheet_();
     const now = new Date();
     const rows = evs.map(ev => [now, new Date(Number(ev.at || ev.t) || now), s_(ev.id), s_(ev.type), ev.v || "", s_(ev.loc), s_(ev.spot),
-      s_(ev.items), s_(ev.reasons), s_(ev.with), s_(ev.scene), s_(ev.age), s_(ev.gender), s_(ev.pref), s_(ev.city), s_(ev.route), s_(ev.device), ev.n || "", ev.rating || "", s_(ev.memo), s_(ev.same)]);
+      s_(ev.items), s_(ev.reasons), s_(ev.with), s_(ev.scene), s_(ev.age), s_(ev.gender), s_(ev.pref), s_(ev.city), s_(ev.route), s_(ev.device), ev.n || "", ev.rating || "", s_(ev.memo), s_(ev.same), s_(ev.code), s_(ev.src)]);
     if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, LOG_HEAD.length).setValues(rows);
   } catch (err) { console.error(err); }
   return ContentService.createTextOutput("ok");
@@ -62,10 +62,10 @@ function refreshAll() {
   const visits = {};
   rows.forEach(r => { const ty = r[H["種類"]]; if (ty !== "stamp" && ty !== "order") return;
     const k = r[H["匿名ID"]] + "#" + r[H["何回目"]];
-    const v = visits[k] || (visits[k] = { id: r[H["匿名ID"]], n: Number(r[H["何回目"]]) || 0, at: r[H["日時"]], loc: "", spot: "", items: "", reasons: "", with: "", scene: "", rating: "", memo: "", same: "" });
-    if (r[H["場所"]]) v.loc = r[H["場所"]]; if (r[H["出店場所"]]) v.spot = r[H["出店場所"]];
+    const v = visits[k] || (visits[k] = { id: r[H["匿名ID"]], n: Number(r[H["何回目"]]) || 0, at: r[H["日時"]], loc: "", spot: "", items: "", reasons: "", with: "", scene: "", rating: "", memo: "", same: "", code: "", src: "" });
+    if (r[H["場所"]]) v.loc = r[H["場所"]]; if (r[H["出店場所"]]) v.spot = r[H["出店場所"]]; if (r[H["照合番号"]]) v.code = r[H["照合番号"]];
     if (ty === "stamp") v.at = r[H["日時"]];
-    if (ty === "order") { v.items = r[H["注文"]]; v.reasons = r[H["決め手"]]; v.with = r[H["誰と"]]; v.scene = r[H["シーン"]]; v.rating = r[H["好き度"]] || ""; v.memo = r[H["感想"]] || ""; v.same = r[H["いつもの"]] || ""; } });
+    if (ty === "order") { v.items = r[H["注文"]]; v.reasons = r[H["決め手"]]; v.with = r[H["誰と"]]; v.scene = r[H["シーン"]]; v.rating = r[H["好き度"]] || ""; v.memo = r[H["感想"]] || ""; v.same = r[H["いつもの"]] || ""; v.src = r[H["注文の入力"]] || ""; } });
   const list = Object.values(visits).sort((a, b) => a.at - b.at);
   const redeems = rows.filter(r => r[H["種類"]] === "redeem").length;
   const opens = new Set(rows.filter(r => r[H["種類"]] === "open").map(r => r[H["匿名ID"]])).size;
@@ -73,9 +73,9 @@ function refreshAll() {
   // 来店一覧
   const W = ["日", "月", "火", "水", "木", "金", "土"];
   const vRows = list.map(v => { const d = new Date(v.at), p = prof[v.id] || ["", "", "", ""];
-    return [Utilities.formatDate(d, TZ, "yyyy/MM/dd HH:mm"), W[Number(Utilities.formatDate(d, TZ, "u")) % 7], Utilities.formatDate(d, TZ, "H") + "時台",
-      String(v.id).slice(-6).toUpperCase(), v.n, v.loc, v.spot, v.items, v.reasons, v.with, v.scene, v.rating, v.memo, v.same, p[0], p[1], p[2], p[3]]; });
-  writeTable_(ss, VISITS, ["日時", "曜日", "時間帯", "お客さん番号", "何回目", "場所", "出店場所", "注文", "決め手", "誰と", "シーン", "好き度", "感想", "いつもの", "年代", "性別", "都道府県", "市区町村"], vRows);
+    return [Utilities.formatDate(d, TZ, "yyyy/MM/dd HH:mm"), W[Number(Utilities.formatDate(d, TZ, "u")) % 7], Utilities.formatDate(d, TZ, "H") + "時台", v.code,
+      String(v.id).slice(-6).toUpperCase(), v.n, v.loc, v.spot, v.items, v.reasons, v.with, v.scene, v.rating, v.memo, v.same, v.src, p[0], p[1], p[2], p[3]]; });
+  writeTable_(ss, VISITS, ["日時", "曜日", "時間帯", "照合番号", "お客さん番号", "何回目", "場所", "出店場所", "注文", "決め手", "誰と", "シーン", "好き度", "感想", "いつもの", "注文の入力", "年代", "性別", "都道府県", "市区町村"], vRows);
 
   // 集計
   const people = {}; list.forEach(v => (people[v.id] = people[v.id] || []).push(v));
@@ -87,7 +87,7 @@ function refreshAll() {
     ["2回以上来た人（リピーター）", repeat], ["リピート率", ids.length ? Math.round(repeat / ids.length * 100) + "%" : "-"],
     ["注文を教えてくれた来店", list.filter(v => v.items).length], ["特典を使った回数", redeems]]);
   const tally = (arr) => { const m = {}; arr.forEach(x => { if (x) m[x] = (m[x] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
-  const split = s => String(s || "").split("／").filter(Boolean);
+  const split = s => String(s || "").split("／").filter(Boolean).map(x => x.replace(/×\d+$/, ""));  // 個数（×2など）は外して「何回頼まれたか」で数える
   const withPct = (t, total) => t.map(([k, n]) => [k, n, total ? Math.round(n / total * 100) + "%" : ""]);
   const ordered = list.filter(v => v.items);
   block("人気メニュー（注文を教えてくれた来店のうち）", ["メニュー", "回数", "割合"], withPct(tally(ordered.flatMap(v => split(v.items))), ordered.length));

@@ -24,6 +24,15 @@ label{display:block;text-align:left;font-size:13px;color:var(--sub);margin:0 0 4
 .sub{color:var(--sub);font-size:13px;line-height:1.6}
 .btn{display:inline-block;margin-top:10px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:#fff;font:700 14px inherit;font-family:inherit;color:var(--ink)}
 body.show .setup{display:none}
+.grp{text-align:left;font-size:12px;color:var(--sub);margin:10px 0 4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font:14px inherit;font-family:inherit;color:var(--ink)}
+.chip.on{background:var(--berry);border-color:var(--berry);color:#fff}
+.ohead{display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}.ohead b{font-size:15px}
+#code{display:none;margin:12px auto 0;border:3px dashed var(--berry);border-radius:14px;padding:6px 14px;width:max-content}
+#code b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:40px;letter-spacing:.15em;color:var(--berry);display:block;line-height:1.2}
+body.has-order #code{display:block}
+#olist{font-size:15px;margin:10px 0 0}
 </style>
 </head>
 <body>
@@ -37,10 +46,17 @@ body.show .setup{display:none}
       <datalist id="spots"></datalist>
     </div>
   </div>
+  <div class="panel setup">
+    <div class="ohead"><b>ご注文を押す</b><button class="btn" id="clear" style="margin:0;padding:6px 14px">次のお客さん</button></div>
+    <p class="sub" style="margin:2px 0 0;text-align:left">押すとQRにご注文と照合番号が入ります。同じものをもう一度押すと個数が増えます。押さなければ、いつもの今日のQRです。</p>
+    <div id="menu"></div>
+  </div>
   <div class="panel">
     <div id="qr"></div>
     <div class="big">スマホのカメラで読んでね</div>
     <div class="big" style="font-size:16px" id="where"></div>
+    <div id="code"><span class="sub">伝票に書く照合番号</span><b id="code-n"></b></div>
+    <p id="olist"></p>
     <p class="sub" id="date"></p>
     <button class="btn" id="full">お客さん向けに大きく表示</button>
   </div>
@@ -53,6 +69,7 @@ body.show .setup{display:none}
 "use strict";
 const C=window.CARD,$=s=>document.querySelector(s);
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||"null")??d}catch(e){return d}}, set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let order={},code="";  // メニュー番号→個数
 let loc=get("crepe-staff-loc",C.locations[0].id), spots=get("crepe-staff-spots",[]), spot=get("crepe-staff-spot","");
 $("#title").textContent=C.shop+" スタッフ画面";
 function draw(){
@@ -60,8 +77,14 @@ function draw(){
   $("#tabs").innerHTML=C.locations.map(l=>`<button data-l="${l.id}" aria-pressed="${l.id===L.id}">${esc(l.name)}</button>`).join("");
   document.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{loc=b.dataset.l;set("crepe-staff-loc",loc);draw()});
   $("#spot-box").hidden=!L.mobile;$("#spot").value=spot;$("#spots").innerHTML=spots.map(s=>`<option value="${esc(s)}">`).join("");
-  const sp=L.mobile?spot:"", day=ymd(), d=new Date();
-  $("#qr").innerHTML="";new QRCode($("#qr"),{text:stampUrl(L.id,day,sp),width:512,height:512,correctLevel:QRCode.CorrectLevel.M});
+  const sp=L.mobile?spot:"", day=ymd(), d=new Date(), flat=menuFlat();
+  const keys=Object.keys(order).map(Number).sort((a,b)=>a-b), o=keys.map(i=>i+(order[i]>1?"x"+order[i]:"")).join(".");
+  if(keys.length&&!code)code=String(Math.floor(Math.random()*900)+100);if(!keys.length)code="";
+  document.body.classList.toggle("has-order",!!keys.length);$("#code-n").textContent=code;
+  $("#olist").textContent=keys.map(i=>flat[i]+(order[i]>1?"×"+order[i]:"")).join("・");
+  let n=0;$("#menu").innerHTML=C.menu.map(g=>`<div class="grp">${esc(g.group)}</div><div class="chips">${g.items.map(x=>{const i=n++;return `<button type="button" class="chip${order[i]?" on":""}" data-i="${i}">${esc(x)}${order[i]>1?" ×"+order[i]:""}</button>`}).join("")}</div>`).join("");
+  document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;order[i]=(order[i]||0)+1;draw()});
+  $("#qr").innerHTML="";new QRCode($("#qr"),{text:stampUrl(L.id,day,sp,o,code),width:512,height:512,correctLevel:QRCode.CorrectLevel.M});
   $("#where").textContent=L.name+(sp?`（${sp}）`:"");
   $("#date").textContent=`${d.getMonth()+1}月${d.getDate()}日のQR`;
   shown=day;
@@ -69,6 +92,7 @@ function draw(){
 let shown="";
 $("#spot").addEventListener("change",e=>{spot=e.target.value.trim().slice(0,30);set("crepe-staff-spot",spot);
   if(spot&&!spots.includes(spot)){spots=[spot,...spots].slice(0,30);set("crepe-staff-spots",spots)}draw()});
+$("#clear").onclick=()=>{order={};code="";draw()};
 $("#full").onclick=()=>{document.body.classList.toggle("show");$("#full").textContent=document.body.classList.contains("show")?"設定にもどる":"お客さん向けに大きく表示"};
 setInterval(()=>{if(ymd()!==shown)draw()},30000);
 draw();

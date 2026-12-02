@@ -22,6 +22,8 @@ h1{font-size:22px;margin:22px 0 2px;text-align:center;letter-spacing:.04em}
 .motto{text-align:center;font-size:12px;color:var(--sub);margin:10px 0 0}
 .tag{text-align:center;color:var(--berry-dark);font:14px "Dela Gothic One",sans-serif;letter-spacing:.12em;margin:8px 0 16px}
 body.gate #reward,body.gate #howto,body.gate #favs,body.gate #history,body.gate #keep,body.gate #about{display:none!important}
+.code{margin:4px auto 10px;text-align:center;border:2px dashed var(--berry,#e4572e);border-radius:14px;padding:6px 10px;max-width:260px;font-size:14px}.code b{font-size:30px;letter-spacing:.15em;margin-left:6px;color:var(--berry,#e4572e)}.code small{display:block;font-size:12px;opacity:.75}
+.staff-order{text-align:center;font-size:17px;margin:4px 0 10px;padding:8px;background:var(--berry-soft);border-radius:12px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 2px 0 var(--line)}
 .panel h2{font-size:16px;margin:0 0 10px}
 .muted{color:var(--sub);font-size:13px;line-height:1.6}
@@ -139,20 +141,24 @@ async function flush(){
 }
 addEventListener("online",flush);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});
-const orderExtra=(v)=>{const s=S.stamps[v-1],o=s.order||{};return {v,at:s.t,loc:locName(s.loc),spot:s.spot||"",items:(o.items||[]).join("／"),reasons:(o.reasons||[]).join("／"),with:o.with||"",scene:o.scene||"",rating:o.rating||"",memo:o.memo||"",same:o.same?"いつもの":""}};
+const orderExtra=(v)=>{const s=S.stamps[v-1],o=s.order||{},qt=o.qty||{};return {v,at:s.t,loc:locName(s.loc),spot:s.spot||"",code:s.code||"",src:o.items&&o.items.length?(o.staff?"お店":"お客さん"):"",items:(o.items||[]).map(x=>qt[x]>1?x+"×"+qt[x]:x).join("／"),reasons:(o.reasons||[]).join("／"),with:o.with||"",scene:o.scene||"",rating:o.rating||"",memo:o.memo||"",same:o.same?"いつもの":""}};
 
 /* ---------- QRを読んだとき ---------- */
 function handleScan(){
   const q=new URLSearchParams(location.search);if(!q.has("k"))return null;
-  const loc=q.get("l")||"",day=q.get("d")||"",spot=q.get("p")||"",k=q.get("k");
+  const loc=q.get("l")||"",day=q.get("d")||"",spot=q.get("p")||"",k=q.get("k"),oq=q.get("o")||"",cq=(q.get("c")||"").replace(/\D/g,"").slice(0,4);
   history.replaceState(null,"",location.pathname);
-  if(!C.locations.some(l=>l.id===loc)||qrSig(loc,day,spot)!==k)return {err:"このQRは読み取れませんでした。お店の画面に出ているQRをもう一度読んでください。"};
+  if(!C.locations.some(l=>l.id===loc)||qrSig(loc,day,spot+(oq||cq?"|"+oq+"|"+cq:""))!==k)return {err:"このQRは読み取れませんでした。お店の画面に出ているQRをもう一度読んでください。"};
   if(day!==ymd())return {err:"このQRは別の日のものです。お店の画面に出ている今日のQRを読んでください。"};
   // 1来店1個。同じQRをその場で読み直しても増えないよう、前のスタンプから少し時間をあける
   const gap=(C.minGapHours??3)*3600e3,last=S.stamps.filter(x=>!x.manual).pop();
   if(last&&Date.now()-last.t<gap)return {info:"このご来店のスタンプはもう押してあります。また来てくださいね。"};
-  S.stamps.push({t:Date.now(),loc,spot,order:null});save();
-  const v=S.stamps.length;track("stamp",{v,loc:locName(loc),spot});
+  // 照合番号：お店の紙の伝票に書き写して、シートの来店と1件ずつ突き合わせるための3桁
+  //   スタッフ画面で注文を押したQRなら、その番号と注文をそのまま使う
+  const code=cq||String(Math.floor(Math.random()*900)+100), staff=decodeOrder(oq);
+  const order=staff.length?{items:staff.map(x=>x.name),qty:Object.fromEntries(staff.filter(x=>x.n>1).map(x=>[x.name,x.n])),staff:true}:null;
+  S.stamps.push({t:Date.now(),loc,spot,code,order});save();
+  const v=S.stamps.length;track("stamp",{v,loc:locName(loc),spot,code});if(order)track("order",orderExtra(v));
   return {stamped:v};
 }
 
@@ -190,7 +196,7 @@ function renderConsent(){
   $("#c-yes").onclick=()=>{setConsent(true);if(pendingOrder){const v=pendingOrder;pendingOrder=0;setTimeout(()=>openOrder(v,true),300)}};
 }
 let pendingOrder=0;
-function setConsent(v){const was=S.consent;S.consent=v;save();if(v&&was!==true){track("consent",{what:"協力する"});S.stamps.forEach((s,i)=>{track("stamp",{v:i+1,loc:locName(s.loc),spot:s.spot||"",at:s.t});if(s.order)track("order",orderExtra(i+1))});openDay()}else if(!v){lsSet(QKEY,[])}render()}
+function setConsent(v){const was=S.consent;S.consent=v;save();if(v&&was!==true){track("consent",{what:"協力する"});S.stamps.forEach((s,i)=>{track("stamp",{v:i+1,loc:locName(s.loc),spot:s.spot||"",at:s.t,code:s.code||""});if(s.order)track("order",orderExtra(i+1))});openDay()}else if(!v){lsSet(QKEY,[])}render()}
 function renderFavs(){
   const n={};S.stamps.forEach(s=>(s.order?.items||[]).forEach(x=>n[x]=(n[x]||0)+1));
   const top=Object.entries(n).sort((a,b)=>b[1]-a[1]).slice(0,5);
@@ -241,14 +247,15 @@ function lastShopOrder(v){for(let i=v-2;i>=0;i--){const x=S.stamps[i];if(!isMobi
 function stars(val){return `<div class="stars" data-name="rating">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-pressed="${n<=(val||0)}">★</button>`).join("")}</div>`}
 function wireStars(root){const g=root.querySelector(".stars");if(!g)return;g.querySelectorAll("button").forEach(b=>b.onclick=()=>{const n=+b.dataset.n,cur=+(g.dataset.val||0),to=cur===n?0:n;g.dataset.val=to;
   g.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.n<=to)))});const on=g.querySelectorAll('[aria-pressed=true]').length;g.dataset.val=on}
-function stampHead(v,fresh,s){return fresh?`<div class="big-stamp">${MOON}</div><h3>スタンプを押しました！</h3><p class="muted" style="text-align:center;margin:0 0 6px">${v}回目のご来店です。ありがとうございます。${s.spot?`<br>${esc(locName(s.loc))}（${esc(s.spot)}）`:""}</p>`:`<h3>${fmtFull(s.t)} のご注文</h3>`}
+function stampHead(v,fresh,s){return fresh?`<div class="big-stamp">${MOON}</div><h3>スタンプを押しました！</h3><p class="muted" style="text-align:center;margin:0 0 6px">${v}回目のご来店です。ありがとうございます。${s.spot?`<br>${esc(locName(s.loc))}（${esc(s.spot)}）`:""}</p>${s.code?`<div class="code">照合番号 <b>${esc(s.code)}</b><small>${s.order&&s.order.staff?"お店の伝票と同じ番号です":"スタッフにこの番号を見せてください"}</small></div>`:""}`:`<h3>${fmtFull(s.t)} のご注文</h3>`}
 function openOrder(v,fresh){
   const s=S.stamps[v-1],o=s.order||{},mode=orderMode(v,fresh),askProfile=fresh&&!S.profile&&!S.profileAsked,mobile=isMobile(s.loc);
-  if(mode==="light")return openLight(v,s);
+  const fixed=!!o.staff;  // スタッフが押した注文はそのまま（お客さんは決め手などだけ答える）
+  if(mode==="light")return fixed?openStaffDone(v,s):openLight(v,s);
   openSheet(`${stampHead(v,fresh,s)}
     <p class="muted" style="text-align:center;margin:0">よければ今日のことを教えてください（どれも任意です）</p>
-    <div class="q">ご注文は？<span>いくつでも</span></div>
-    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,o.items,99)}`).join("")}
+    ${fixed?`<div class="q">ご注文<span>お店で入力済み</span></div><p class="staff-order">${esc(orderText(o))}</p>`:`<div class="q">ご注文は？<span>いくつでも</span></div>
+    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,o.items,99)}`).join("")}`}
     <div class="q">それを選んだ決め手は？<span>2つまで</span></div>${chips("reasons",C.reasons,o.reasons,2)}
     <div class="q">どなたと？</div>${chips("with",C.withWhom,[o.with])}
     <div class="q">どんなときに？</div>${chips("scene",C.scenes,[o.scene])}
@@ -258,12 +265,19 @@ function openOrder(v,fresh){
     <button class="btn" id="o-save">記録する</button><button class="btn sub" id="o-skip">${fresh?"今日はスキップ":"閉じる"}</button>`,()=>afterOrder(fresh));
   const root=$("#sheet");wireChips(root);wireStars(root);if($("#p-pref"))$("#p-pref").onchange=e=>e.target.dataset.touched=1;
   $("#o-save").onclick=()=>{
-    s.order={items:picked(root,"items"),reasons:picked(root,"reasons"),with:picked(root,"with")[0]||"",scene:picked(root,"scene")[0]||"",
+    s.order={items:fixed?o.items:picked(root,"items"),...(fixed?{qty:o.qty,staff:true}:{}),reasons:picked(root,"reasons"),with:picked(root,"with")[0]||"",scene:picked(root,"scene")[0]||"",
       rating:+(root.querySelector(".stars")?.dataset.val||0),memo:($("#o-memo")?.value||"").trim().slice(0,200)};
     if(askProfile){S.profileAsked=true;const p=readProfile(root);if(p)S.profile=p}
     save();if(askProfile&&S.profile)track("profile",{});track("order",orderExtra(v));closeSheet();afterOrder(fresh);
   };
   $("#o-skip").onclick=()=>{if(askProfile){S.profileAsked=true;save()}closeSheet();afterOrder(fresh)};
+}
+const orderText=o=>(o.items||[]).map(x=>(o.qty||{})[x]>1?x+"×"+o.qty[x]:x).join("・");
+// 店舗の2回目以降で、注文をスタッフが入れてあるとき：聞くことはないので、スタンプと照合番号だけ見せる
+function openStaffDone(v,s){
+  openSheet(`${stampHead(v,true,s)}<div class="q" style="text-align:center">今日のご注文</div><p class="staff-order">${esc(orderText(s.order))}</p>
+    <button class="btn" id="sd-ok">閉じる</button>`,()=>afterOrder(true));
+  $("#sd-ok").onclick=()=>{closeSheet();afterOrder(true)};
 }
 // 店舗の2回目以降：メニューを並べ、前回のご注文に印をつけておく。同じならそのまま1タップで記録（メニュー名で残る）
 function openLight(v,s){
