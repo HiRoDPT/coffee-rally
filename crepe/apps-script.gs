@@ -103,14 +103,16 @@ function refreshAll() {
   block("場所ごと", ["場所", "来店回数", "人数"], tally(list.map(v => v.loc + (v.spot ? "（" + v.spot + "）" : ""))).map(([k, n]) =>
     [k, n, new Set(list.filter(v => v.loc + (v.spot ? "（" + v.spot + "）" : "") === k).map(v => v.id)).size]));
   const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : "-";
-  const rated = list.filter(v => Number(v.rating) > 0);
-  const byItem = {}; rated.forEach(v => split(v.items).forEach(x => (byItem[x] = byItem[x] || []).push(Number(v.rating))));
-  block("メニューごとの好き度（★、主にキッチンカー）", ["メニュー", "平均", "件数"], Object.entries(byItem).sort((a, b) => b[1].length - a[1].length).map(([k, a]) => [k, avg(a), a.length]));
+  // 好き度は「メニュー:★」を／でつないだもの（古い記録は数字1つ＝その来店のメニュー全部に）
+  const rates = v => { const t = String(v.rating || ""); if (!t) return []; if (t.indexOf(":") < 0) return split(v.items).map(x => [x, Number(t)]);
+    return t.split("／").map(p => { const i = p.lastIndexOf(":"); return [p.slice(0, i), Number(p.slice(i + 1))]; }).filter(p => p[1] > 0); };
+  const byItem = {}; list.forEach(v => rates(v).forEach(([x, n]) => (byItem[x] = byItem[x] || []).push(n)));
+  block("メニューごとの好き度（★）", ["メニュー", "平均", "件数"], Object.entries(byItem).sort((a, b) => b[1].length - a[1].length).map(([k, a]) => [k, avg(a), a.length]));
   const shopLater = list.filter(v => v.loc.indexOf("キッチンカー") < 0 && v.n > 1 && v.items);
   block("店舗のリピーター：いつもの率", ["項目", "数"], [["注文を教えてくれた2回目以降の来店", shopLater.length], ["「いつもの」", shopLater.filter(v => v.same).length],
     ["いつもの率", shopLater.length ? Math.round(shopLater.filter(v => v.same).length / shopLater.length * 100) + "%" : "-"]]);
   block("感想（新しい順・最大50件）", ["日時・場所", "感想", "好き度"], list.filter(v => v.memo).slice(-50).reverse().map(v =>
-    [Utilities.formatDate(new Date(v.at), TZ, "M/d") + " " + v.loc + (v.spot ? "（" + v.spot + "）" : ""), v.memo, v.rating ? "★" + v.rating : ""]));
+    [Utilities.formatDate(new Date(v.at), TZ, "M/d") + " " + v.loc + (v.spot ? "（" + v.spot + "）" : ""), v.memo, rates(v).map(p => p[0] + "★" + p[1]).join("　")]));
   block("時間帯", ["時間帯", "来店回数"], tally(vRows.map(r => r[2])).sort((a, b) => parseInt(a[0]) - parseInt(b[0])));
   block("曜日", ["曜日", "来店回数"], W.map(w => [w, vRows.filter(r => r[1] === w).length]));
   block("誰と", ["誰と", "回数"], tally(list.map(v => v.with)));

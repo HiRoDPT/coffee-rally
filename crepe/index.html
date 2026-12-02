@@ -73,6 +73,7 @@ select,input[type=text]{font:inherit;font-size:15px;padding:9px 10px;border-radi
 .pin i{width:40px;height:48px;border-radius:10px;border:2px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:280px;margin:0 auto}
 .keys button{font:700 20px inherit;font-family:inherit;padding:12px 0;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.rate{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line);padding:2px 0}.rate span{font-size:14px}.rate .stars{margin:2px 0}.rate .stars button{font-size:26px}
 .stars{display:flex;gap:4px;margin:4px 0 8px}.stars button{border:0;background:none;font-size:30px;color:var(--line);padding:0 2px;cursor:pointer}.stars button[aria-pressed=true]{color:#f2a93b}
 textarea{font:inherit;font-size:15px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);width:100%;background:#fff;color:var(--ink)}
 .used{font-size:30px;font-weight:700;color:var(--ok);text-align:center;margin:10px 0 0}
@@ -172,7 +173,7 @@ async function flush(){
 }
 addEventListener("online",flush);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});
-const orderExtra=(v)=>{const s=S.stamps[v-1],o=s.order||{},qt=o.qty||{};return {v,at:s.t,loc:locName(s.loc),spot:s.spot||"",code:s.code||"",src:o.items&&o.items.length?(o.staff?"お店":"お客さん"):"",items:(o.items||[]).map(x=>qt[x]>1?x+"×"+qt[x]:x).join("／"),reasons:(o.reasons||[]).join("／"),with:o.with||"",scene:o.scene||"",rating:o.rating||"",memo:o.memo||"",same:o.same?"いつもの":""}};
+const orderExtra=(v)=>{const s=S.stamps[v-1],o=s.order||{},qt=o.qty||{};return {v,at:s.t,loc:locName(s.loc),spot:s.spot||"",code:s.code||"",src:o.items&&o.items.length?(o.staff?"お店":"お客さん"):"",items:(o.items||[]).map(x=>qt[x]>1?x+"×"+qt[x]:x).join("／"),reasons:(o.reasons||[]).join("／"),with:o.with||"",scene:o.scene||"",rating:rateText(o),memo:o.memo||"",same:o.same?"いつもの":""}};
 
 /* ---------- QRを読んだとき ---------- */
 function handleScan(){
@@ -239,7 +240,7 @@ function renderHistory(){
   $("#history").hidden=!S.stamps.length;
   $("#history").innerHTML=`<h2>来店の記録</h2><ul class="hist">${S.stamps.map((s,i)=>({s,i})).reverse().slice(0,30).map(({s,i})=>{const o=s.order;
     return `<li><div class="n">${i+1}</div><div class="b"><div>${fmtFull(s.t)}　${esc(locName(s.loc))}${s.spot?`（${esc(s.spot)}）`:""}</div>
-      ${o&&o.items?.length?`<div class="o">${esc(o.items.join("・"))}</div>`:""}${o&&o.reasons?.length?`<div class="m">決め手：${esc(o.reasons.join("・"))}</div>`:""}${o&&o.rating?`<div class="m">${"★".repeat(o.rating)}</div>`:""}${o&&o.memo?`<div class="m">「${esc(o.memo)}」</div>`:""}</div>
+      ${o&&o.items?.length?`<div class="o">${esc(o.items.join("・"))}</div>`:""}${o&&o.reasons?.length?`<div class="m">決め手：${esc(o.reasons.join("・"))}</div>`:""}${o&&o.ratings&&Object.keys(o.ratings).length?`<div class="m">${Object.entries(o.ratings).map(([k,n])=>esc(k)+" "+"★".repeat(n)).join("　")}</div>`:o&&o.rating?`<div class="m">${"★".repeat(o.rating)}</div>`:""}${o&&o.memo?`<div class="m">「${esc(o.memo)}」</div>`:""}</div>
       <button class="btn sub small" data-edit="${i+1}">${o?"直す":"注文を書く"}</button></li>`}).join("")}</ul>
     ${S.redeemed.length?`<p class="muted">特典を使った日：${S.redeemed.map(r=>fmt(r.t)).join("、")}</p>`:""}`;
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openOrder(+b.dataset.edit,false));
@@ -277,6 +278,14 @@ function orderMode(v,fresh){const s=S.stamps[v-1];if(!fresh)return "full";if(isM
 const isMobile=loc=>!!(C.locations.find(l=>l.id===loc)||{}).mobile;
 function lastShopOrder(v){for(let i=v-2;i>=0;i--){const x=S.stamps[i];if(!isMobile(x.loc)&&x.order&&x.order.items&&x.order.items.length)return x.order}return null}
 function stars(val){return `<div class="stars" data-name="rating">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-pressed="${n<=(val||0)}">★</button>`).join("")}</div>`}
+// 好き度はメニューごと（選んだメニューの数だけ★の行が出る）
+function rateRows(box,items,cur){box.innerHTML=items.length?items.map(x=>`<div class="rate" data-item="${esc(x)}"><span>${esc(x)}</span>${stars(cur[x]||0)}</div>`).join(""):`<p class="muted" style="margin:0">メニューを選ぶと、ここで★をつけられます</p>`;
+  box.querySelectorAll(".rate").forEach(r=>wireStars(r))}
+const readRates=box=>{const o={};box&&box.querySelectorAll(".rate").forEach(r=>{const n=+(r.querySelector(".stars").dataset.val||0);if(n)o[r.dataset.item]=n});return o};
+function wireRates(root,getItems,cur){const box=root.querySelector("#rates");if(!box)return;const draw=()=>{const now=Object.assign({},cur,readRates(box));rateRows(box,getItems(),now)};draw();
+  root.querySelectorAll('.chips[data-name="items"]').forEach(g=>g.addEventListener("click",()=>setTimeout(draw,0)))}
+const rateText=o=>o.ratings&&Object.keys(o.ratings).length?Object.entries(o.ratings).map(([k,n])=>k+":"+n).join("／"):(o.rating||"");
+const RATE_UI=`<div class="q">好き度<span>メニューごと・任意</span></div><div id="rates"></div>`;
 function wireStars(root){const g=root.querySelector(".stars");if(!g)return;g.querySelectorAll("button").forEach(b=>b.onclick=()=>{const n=+b.dataset.n,cur=+(g.dataset.val||0),to=cur===n?0:n;g.dataset.val=to;
   g.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.n<=to)))});const on=g.querySelectorAll('[aria-pressed=true]').length;g.dataset.val=on}
 function stampHead(v,fresh,s){return fresh?`<div class="big-stamp">${stampArt(s,S.profile)}</div><h3>スタンプを押しました！</h3><p class="muted" style="text-align:center;margin:0 0 6px">${v}回目のご来店です。ありがとうございます。${s.spot?`<br>${esc(locName(s.loc))}（${esc(s.spot)}）`:""}</p>${s.code?`<div class="code">照合番号 <b>${esc(s.code)}</b><small>${s.order&&s.order.staff?"お店の伝票と同じ番号です":"スタッフにこの番号を見せてください"}</small></div>`:""}`:`<h3>${fmtFull(s.t)} のご注文</h3>`}
@@ -291,14 +300,14 @@ function openOrder(v,fresh){
     <div class="q">それを選んだ決め手は？<span>2つまで</span></div>${chips("reasons",C.reasons,o.reasons,2)}
     <div class="q">どなたと？</div>${chips("with",C.withWhom,[o.with])}
     <div class="q">どんなときに？</div>${chips("scene",C.scenes,[o.scene])}
-    ${mobile||o.rating?`<div class="q">好き度</div>${stars(o.rating)}`:""}
+    ${RATE_UI}
     <div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="o-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(o.memo||"")}</textarea>
     ${askProfile?`<div class="q">あなたのこと<span>最初の1回だけ・任意</span></div>${profileFields({})}`:""}
     <button class="btn" id="o-save">記録する</button><button class="btn sub" id="o-skip">${fresh?"今日はスキップ":"閉じる"}</button>`,()=>afterOrder(fresh));
-  const root=$("#sheet");wireChips(root);wireStars(root);if($("#p-pref"))$("#p-pref").onchange=e=>e.target.dataset.touched=1;
+  const root=$("#sheet");wireChips(root);wireRates(root,()=>fixed?o.items:picked(root,"items"),o.ratings||{});if($("#p-pref"))$("#p-pref").onchange=e=>e.target.dataset.touched=1;
   $("#o-save").onclick=()=>{
     s.order={items:fixed?o.items:picked(root,"items"),...(fixed?{qty:o.qty,staff:true}:{}),reasons:picked(root,"reasons"),with:picked(root,"with")[0]||"",scene:picked(root,"scene")[0]||"",
-      rating:+(root.querySelector(".stars")?.dataset.val||0),memo:($("#o-memo")?.value||"").trim().slice(0,200)};
+      ratings:readRates($("#rates")),memo:($("#o-memo")?.value||"").trim().slice(0,200)};
     if(askProfile){S.profileAsked=true;const p=readProfile(root);if(p)S.profile=p}
     save();if(askProfile&&S.profile)track("profile",{});track("order",orderExtra(v));closeSheet();afterOrder(fresh);
   };
@@ -308,9 +317,10 @@ const orderText=o=>(o.items||[]).map(x=>(o.qty||{})[x]>1?x+"×"+o.qty[x]:x).join
 // 店舗の2回目以降で、注文をスタッフが入れてあるとき：聞くことはないので、スタンプと照合番号だけ見せる
 function openStaffDone(v,s){
   openSheet(`${stampHead(v,true,s)}<div class="q" style="text-align:center">今日のご注文</div><p class="staff-order">${esc(orderText(s.order))}</p>
-    <div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="sd-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(s.order.memo||"")}</textarea>
+    ${RATE_UI}<div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="sd-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(s.order.memo||"")}</textarea>
     <button class="btn" id="sd-ok">閉じる</button>`,()=>afterOrder(true));
-  $("#sd-ok").onclick=()=>{const m=($("#sd-memo").value||"").trim().slice(0,200);if(m){s.order.memo=m;save();track("order",orderExtra(v))}closeSheet();afterOrder(true)};
+  wireRates($("#sheet"),()=>s.order.items,{});
+  $("#sd-ok").onclick=()=>{const m=($("#sd-memo").value||"").trim().slice(0,200),r=readRates($("#rates"));if(m||Object.keys(r).length){s.order.memo=m;s.order.ratings=r;save();track("order",orderExtra(v))}closeSheet();afterOrder(true)};
 }
 // 店舗の2回目以降：メニューを並べ、前回のご注文に印をつけておく。同じならそのまま1タップで記録（メニュー名で残る）
 function openLight(v,s){
@@ -319,12 +329,12 @@ function openLight(v,s){
     <div class="q">今日のご注文は？<span>任意</span></div>
     ${last?`<p class="muted" style="margin:-4px 0 8px">前回と同じものに印をつけています。ちがうときはタップで変えてください。</p>`:""}
     ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,pre,99)}`).join("")}
-    <div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="l-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(""||"")}</textarea>
+    ${RATE_UI}<div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="l-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(""||"")}</textarea>
     <button class="btn" id="l-save">これにしました</button><button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
-  const root=$("#sheet");wireChips(root);
+  const root=$("#sheet");wireChips(root);wireRates(root,()=>picked(root,"items"),{});
   $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length&&!($("#l-memo").value||"").trim()){closeSheet();return afterOrder(true)}
     const same=!!last&&items.length===pre.length&&items.every(x=>pre.includes(x));
-    s.order={items,same,memo:($("#l-memo").value||"").trim().slice(0,200)};save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
+    s.order={items,same,ratings:readRates($("#rates")),memo:($("#l-memo").value||"").trim().slice(0,200)};save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
   $("#l-skip").onclick=()=>{closeSheet();afterOrder(true)};
 }
 function afterOrder(fresh){render();if(fresh&&DRIVE_MODE&&S.drive&&!(dToken&&Date.now()<dExp))driveConnect(true);const c=counts();if(fresh&&c.justFull&&c.avail>0)setTimeout(openRedeemHint,250)}
