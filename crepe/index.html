@@ -109,7 +109,7 @@ const CREPE=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 24 L32 60 
 
 function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k)||"null")??d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
-function load(){const s=lsGet(KEY,null)||{};return {stamps:s.stamps||[],redeemed:s.redeemed||[],profile:s.profile||null,profileAsked:!!s.profileAsked,consent:s.consent??null,bk:s.bk||""}}
+function load(){const s=lsGet(KEY,null)||{};return {stamps:s.stamps||[],redeemed:s.redeemed||[],profile:s.profile||null,profileAsked:!!s.profileAsked,consent:s.consent??null,bk:s.bk||"",drive:!!s.drive}}
 let S=load();
 function save(quiet){lsSet(KEY,S);if(!quiet)queueSync()}
 function anonId(){let id=lsGet(AKEY,"");if(!id){id=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-6);lsSet(AKEY,id)}return id}
@@ -277,7 +277,7 @@ function openLight(v,s){
   $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length){closeSheet();return afterOrder(true)}done({items})};
   $("#l-skip").onclick=()=>{closeSheet();afterOrder(true)};
 }
-function afterOrder(fresh){render();const c=counts();if(fresh&&c.justFull&&c.avail>0)setTimeout(openRedeemHint,250)}
+function afterOrder(fresh){render();if(fresh&&DRIVE_MODE&&S.drive&&!(dToken&&Date.now()<dExp))driveConnect(true);const c=counts();if(fresh&&c.justFull&&c.avail>0)setTimeout(openRedeemHint,250)}
 function openRedeemHint(){openSheet(`<h3>🎉 カードが満タンになりました</h3><p class="muted" style="text-align:center">「${esc(C.reward)}」の特典がつきました。<br>次のご来店からは${counts().cardNo+1}枚目のカードになります。特典は次回以降でも使えます。<br>今日使うときは、このままスタッフに見せてください。</p>
   <button class="btn" id="r-now">今日使う</button><button class="btn sub" id="r-later">次回に使う</button>`);$("#r-now").onclick=openRedeem;$("#r-later").onclick=closeSheet}
 
@@ -339,7 +339,7 @@ function applyCard(j){
   S.bk=j.bk||S.bk;S.stamps=j.card.stamps||[];S.redeemed=j.card.redeemed||[];if(j.card.profile){S.profile=j.card.profile;S.profileAsked=true}
   if(j.aid)lsSet(AKEY,j.aid);save(true);render()}
 let syncTimer=null,replaceNext=false;
-function queueSync(){if(!S.bk||!C.trackUrl)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1500)}
+function queueSync(){if(DRIVE_MODE)return driveQueue();if(!S.bk||!C.trackUrl)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1500)}
 async function syncNow(){if(!S.bk)return;const replace=replaceNext;replaceNext=false;try{applyCard(await cardCall({action:"sync",bk:S.bk,aid:anonId(),card:cardData(),replace}))}catch(e){}}
 async function onGoogle(resp){
   note("ok","Googleで確認しています…");
@@ -348,6 +348,7 @@ async function onGoogle(resp){
   catch(e){note("err","うまくつながりませんでした。少し時間をおいてもう一度お試しください。")}
 }
 function renderKeep(){
+  if(DRIVE_MODE)return renderKeepDrive();
   const el=$("#keep"),g=!!(C.googleClientId&&C.trackUrl);
   const a2hs=!STANDALONE&&!lsGet("crepe-card-a2hs-hide",0);
   if(!g&&!a2hs){el.hidden=true;return}el.hidden=false;
@@ -373,6 +374,57 @@ function drawGoogle(){
   gsiLoading.then(go);
 }
 
+/* ---------- 方式B：お客さん自身のGoogleドライブに控える（お店には何も残らない） ---------- */
+// ドライブの「アプリ専用の隠しフォルダ」(appDataFolder) だけを使う。ほかのファイルは見えないし、触れない
+const DRIVE_MODE=C.backupMode==="drive"&&!!C.googleClientId;
+const DRIVE_FILE="crepe-card.json",DRIVE_API="https://www.googleapis.com";
+let dToken=null,dExp=0,dFileId=null,dClient=null,dPending=false;
+function mergeCards(a,b){
+  const st={};[...(a.stamps||[]),...(b.stamps||[])].forEach(x=>{if(!x||!x.t)return;const k=Math.round(x.t/1000);if(!st[k]||(x.order&&!st[k].order)||(x.order&&(b.stamps||[]).includes(x)))st[k]=x});
+  const rd={};[...(a.redeemed||[]),...(b.redeemed||[])].forEach(x=>{if(x&&x.t)rd[Math.round(x.t/1000)]=x});
+  return {stamps:Object.keys(st).sort((x,y)=>x-y).map(k=>st[k]),redeemed:Object.keys(rd).sort((x,y)=>x-y).map(k=>rd[k]),profile:b.profile||a.profile||null}}
+function loadGsi(){if(window.google?.accounts?.oauth2)return Promise.resolve();
+  if(!gsiLoading){gsiLoading=new Promise(r=>{const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=r;document.head.appendChild(sc)})}return gsiLoading}
+// ボタンを押したときだけGoogleの確認画面を出す（勝手に出さない）
+function driveAuth(prompt){return new Promise((ok,ng)=>{loadGsi().then(()=>{
+  dClient=google.accounts.oauth2.initTokenClient({client_id:C.googleClientId,scope:"https://www.googleapis.com/auth/drive.appdata",
+    callback:t=>{if(t.error)return ng(t);dToken=t.access_token;dExp=Date.now()+(t.expires_in-60)*1000;ok()},error_callback:ng});
+  dClient.requestAccessToken({prompt})})})}
+async function dfetch(path,opt){const r=await fetch(DRIVE_API+path,{...opt,headers:{Authorization:"Bearer "+dToken,...(opt&&opt.headers||{})}});if(!r.ok)throw new Error("drive "+r.status);return r}
+async function driveSync(){
+  if(!dFileId){const j=await (await dfetch(`/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=${encodeURIComponent(`name='${DRIVE_FILE}'`)}`)).json();dFileId=j.files&&j.files[0]?j.files[0].id:null}
+  let remote={};if(dFileId)remote=await (await dfetch(`/drive/v3/files/${dFileId}?alt=media`)).json();
+  const card=mergeCards(remote,cardData()),body=JSON.stringify(card);
+  if(dFileId)await dfetch(`/upload/drive/v3/files/${dFileId}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+  else{const b="crepe"+Date.now(),meta=JSON.stringify({name:DRIVE_FILE,parents:["appDataFolder"]});
+    const j=await (await dfetch(`/upload/drive/v3/files?uploadType=multipart&fields=id`,{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},
+      body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`})).json();dFileId=j.id}
+  S.stamps=card.stamps;S.redeemed=card.redeemed;if(card.profile){S.profile=card.profile;S.profileAsked=true}
+  S.drive=true;dPending=false;save(true);render();return card}
+function driveQueue(){if(!S.drive)return;if(dToken&&Date.now()<dExp){clearTimeout(syncTimer);syncTimer=setTimeout(()=>driveSync().catch(()=>{dPending=true;renderKeep()}),1500)}else{dPending=true}}
+async function driveConnect(quiet){
+  if(quiet===true){try{await driveAuth("");await driveSync()}catch(e){dPending=true;renderKeep()}return}
+  try{const before=S.stamps.length;await driveAuth(S.drive?"":"consent");note("ok","Googleドライブを確認しています…");await driveSync();
+    note("ok",S.stamps.length>before?`カードを戻しました（スタンプ ${S.stamps.length} 個）。`:"あなたのGoogleドライブにカードを保存しました。")}
+  catch(e){note("err","Googleドライブにつながりませんでした。もう一度お試しください。")}}
+function renderKeepDrive(){
+  const el=$("#keep"),a2hs=!STANDALONE&&!lsGet("crepe-card-a2hs-hide",0);el.hidden=false;
+  const gbtn=(id,label)=>`<button type="button" id="${id}" style="display:flex;align-items:center;gap:10px;margin:10px auto 0;border:1px solid #dadce0;border-radius:999px;background:#fff;padding:10px 22px;font:500 14px sans-serif;color:#3c4043"><b style="color:#4285f4;font:700 18px sans-serif">G</b>${label}</button>`;
+  el.innerHTML=`<h2>カードをなくさないために</h2>
+    ${S.drive?`<p class="muted">✓ <b>あなたのGoogleドライブ</b>にカードを保存しています。お店からは見えません。スマホのデータが消えても、機種を変えても、ここからもう一度つなげばカードが戻ります。</p>
+        ${dPending?gbtn("d-sync","最新のカードをドライブに保存"):""}<button class="btn sub small" id="d-off" style="margin-top:10px">ドライブへの保存をやめる</button>`
+      :`<p class="muted">カードを<b>あなた自身のGoogleドライブ</b>（アプリ専用の見えない場所）に保存できます。<b>お店には、お名前もメールも控えも何も残りません。</b>ドライブのほかのファイルを見ることもありません。前のスマホで保存していた方は、つなぐとカードが戻ります。</p>
+        ${IN_APP?`<p class="notice err" style="margin:8px 0 0">LINEやInstagramの中の画面ではGoogleが使えません。右上のメニューから「ブラウザで開く」を選んでください。</p>`:gbtn("d-on","Googleドライブに保存する")}`}
+    ${a2hs?`<div style="border-top:1px dashed var(--line);margin-top:14px;padding-top:12px"><p class="muted" style="margin:0"><b>ホーム画面に追加</b>すると、アプリのようにすぐ開けて、カードも消えにくくなります。<br>${IS_IOS?"Safariの下の共有ボタン（□↑）→「ホーム画面に追加」":"Chromeの右上のメニュー（︙）→「ホーム画面に追加」"}</p>
+      <button class="btn sub small" id="k-hide" style="margin-top:8px">追加した・閉じる</button></div>`:""}`;
+  if(a2hs)$("#k-hide").onclick=()=>{lsSet("crepe-card-a2hs-hide",1);renderKeep()};
+  if($("#d-on"))$("#d-on").onclick=driveConnect;
+  if($("#d-sync"))$("#d-sync").onclick=driveConnect;
+  if($("#d-off"))$("#d-off").onclick=async()=>{if(!confirm("ドライブへの保存をやめます。ドライブに保存したカードの控えも消します。このスマホのカードはそのまま残ります。"))return;
+    try{if(!dToken||Date.now()>dExp)await driveAuth("");if(!dFileId)await driveSync();if(dFileId)await dfetch(`/drive/v3/files/${dFileId}`,{method:"DELETE"});google.accounts.oauth2.revoke(dToken,()=>{})}catch(e){}
+    dToken=null;dFileId=null;S.drive=false;save(true);render();note("ok","ドライブへの保存をやめました。")};
+}
+
 /* ---------- はじめ ---------- */
 function openDay(){if(S.consent!==true)return;const d=ymd(),seen=lsGet("crepe-card-open","");if(seen!==d){lsSet("crepe-card-open",d);track("open",{})}}
 const r=handleScan();
@@ -381,7 +433,8 @@ if(r&&r.err)note("err",r.err);else if(r&&r.info)note("ok",r.info);
 openDay();
 if(r&&r.stamped)setTimeout(()=>openOrder(r.stamped,true),700);
 flush();
-if(S.bk)syncNow();
+if(S.bk&&!DRIVE_MODE)syncNow();
+if(DRIVE_MODE&&S.drive){dPending=true;renderKeep();loadGsi()}
 </script>
 </body>
 </html>

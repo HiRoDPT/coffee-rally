@@ -11,6 +11,7 @@ window.CARD = {
   secret: "change-me-crepe",             // 日替わりQRの合言葉（お店ごとに好きな文字に変える）
   trackUrl: "",                          // 集計シートの Apps Script ウェブアプリURL（空なら送らない）
   googleClientId: "",                    // 「Googleでログイン」用のクライアントID（空ならボタンを出さない）。手順は GOOGLE設定手順.md
+  backupMode: "sheet",                   // "sheet"＝お店のシートに控え番号つきで控える／"drive"＝お客さん自身のGoogleドライブに控える（お店には何も残らない）
   defaultPref: "長野県",                  // お住まいの最初の選択
   minGapHours: 3,                        // 1来店1個。前のスタンプからこの時間がたてば同じ日でも押せる
   shopDeepEvery: 5,                      // 店舗では1回目と、この回数ごとだけくわしく聞く（ほかは「いつもの？」だけ）
