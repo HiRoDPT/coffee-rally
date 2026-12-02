@@ -265,18 +265,18 @@ function openOrder(v,fresh){
   };
   $("#o-skip").onclick=()=>{if(askProfile){S.profileAsked=true;save()}closeSheet();afterOrder(fresh)};
 }
-// 店舗の2回目以降：ワンタップで終わる
+// 店舗の2回目以降：メニューを並べ、前回のご注文に印をつけておく。同じならそのまま1タップで記録（メニュー名で残る）
 function openLight(v,s){
-  const last=lastShopOrder(v);
-  const pick=`<div id="l-pick" ${last?"hidden":""}><div class="q">今日のご注文は？<span>任意</span></div>${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,[],99)}`).join("")}<button class="btn" id="l-save">記録する</button></div>`;
+  const last=lastShopOrder(v),pre=last?last.items:[];
   openSheet(`${stampHead(v,true,s)}
-    ${last?`<div id="l-ask"><div class="q" style="text-align:center">今日も「${esc(last.items.join("・"))}」ですか？</div>
-      <button class="btn" id="l-same">いつもの</button><button class="btn sub" id="l-diff">ちがうものにした</button></div>`:""}
-    ${pick}<button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
+    <div class="q">今日のご注文は？<span>任意</span></div>
+    ${last?`<p class="muted" style="margin:-4px 0 8px">前回と同じものに印をつけています。ちがうときはタップで変えてください。</p>`:""}
+    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,pre,99)}`).join("")}
+    <button class="btn" id="l-save">この注文で記録</button><button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
   const root=$("#sheet");wireChips(root);
-  const done=order=>{s.order=order;save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
-  if(last){$("#l-same").onclick=()=>done({items:last.items.slice(),same:true});$("#l-diff").onclick=()=>{$("#l-ask").hidden=true;$("#l-pick").hidden=false}}
-  $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length){closeSheet();return afterOrder(true)}done({items})};
+  $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length){closeSheet();return afterOrder(true)}
+    const same=!!last&&items.length===pre.length&&items.every(x=>pre.includes(x));
+    s.order={items,same};save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
   $("#l-skip").onclick=()=>{closeSheet();afterOrder(true)};
 }
 function afterOrder(fresh){render();if(fresh&&DRIVE_MODE&&S.drive&&!(dToken&&Date.now()<dExp))driveConnect(true);const c=counts();if(fresh&&c.justFull&&c.avail>0)setTimeout(openRedeemHint,250)}
