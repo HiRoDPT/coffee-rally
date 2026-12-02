@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>スタンプカード</title>
+<meta name="theme-color" content="#f7ede2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Kiwi+Maru:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4e6c9;--card:#fffaee;--ink:#3a2418;--sub:#85634a;--line:#e6cfa5;--berry:#e4572e;--berry-dark:#b83f1b;--berry-soft:#fde3c8;--cream:#fff0c2;--crust:#f2b01e;--ok:#e4572e}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Kiwi Maru","Hiragino Maru Gothic ProN","Noto Sans JP",serif;-webkit-text-size-adjust:100%}
+body{padding:0 16px calc(32px + env(safe-area-inset-bottom))}
+main{max-width:460px;margin:0 auto}
+h1{font-size:22px;margin:22px 0 2px;text-align:center;letter-spacing:.04em}
+.panel h2,.sheet h3,.card-head b,.reward h2,.used,.left b,.btn{font-family:"Dela Gothic One","Kiwi Maru",sans-serif;font-weight:400;letter-spacing:.03em}
+.sign{margin:22px auto 6px;width:max-content;max-width:100%;background:var(--berry);border:5px solid #fff4dc;outline:3px solid var(--berry);border-radius:10px;padding:8px 22px 10px;text-align:center;box-shadow:0 4px 0 var(--berry-dark)}
+.sign small{display:inline-block;background:#fff4dc;color:var(--berry);font:13px/1 "Dela Gothic One",sans-serif;padding:3px 8px;border-radius:3px;letter-spacing:.1em}
+.sign b{display:flex;align-items:center;justify-content:center;gap:2px;font:400 34px/1.15 "Dela Gothic One",sans-serif;color:#fff;margin-top:4px;letter-spacing:.02em}
+.sign b em{font-style:normal;color:#ffd23f}.sign svg{width:30px;height:30px;margin-left:2px}
+.motto{text-align:center;font-size:12px;color:var(--sub);margin:10px 0 0}
+.tag{text-align:center;color:var(--berry-dark);font:14px "Dela Gothic One",sans-serif;letter-spacing:.12em;margin:8px 0 16px}
+body.gate #reward,body.gate #howto,body.gate #favs,body.gate #history,body.gate #keep,body.gate #about{display:none!important}
+.code{margin:4px auto 10px;text-align:center;border:2px dashed var(--berry,#e4572e);border-radius:14px;padding:6px 10px;max-width:260px;font-size:14px}.code b{font-size:30px;letter-spacing:.15em;margin-left:6px;color:var(--berry,#e4572e)}.code small{display:block;font-size:12px;opacity:.75}
+.staff-order{text-align:center;font-size:17px;margin:4px 0 10px;padding:8px;background:var(--berry-soft);border-radius:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 2px 0 var(--line)}
+.panel h2{font-size:16px;margin:0 0 10px}
+.muted{color:var(--sub);font-size:13px;line-height:1.6}
+.card-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.card-head b{font-size:15px}.card-head span{font-size:12px;color:var(--sub)}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:22px 8px;padding-bottom:6px}
+.slot{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;position:relative;color:var(--line);font-size:13px;background:#fff}
+.slot.on{border:2px solid var(--berry-dark);background:var(--berry)}
+.slot.on svg{width:78%;height:78%}
+.slot.last svg{width:62%;height:62%}.slot.last{border-style:solid;border-color:var(--crust);color:var(--berry-dark);background:var(--cream);font-size:10px;text-align:center;line-height:1.2}
+.slot small{position:absolute;bottom:-15px;font-size:9px;color:var(--sub);white-space:nowrap}
+.slot.pop{animation:pop .6s ease-out}
+@keyframes pop{0%{transform:scale(2.2) rotate(-12deg);opacity:0}60%{transform:scale(.9)}100%{transform:scale(1)}}
+.left{margin:22px 0 0;text-align:center;font-size:14px}
+.left b{color:var(--berry);font-size:20px}
+.reward{background:var(--cream);border:3px solid var(--crust);text-align:center}.reward .crepe{width:64px;height:64px;display:block;margin:0 auto}
+.reward h2{font-size:18px;margin:4px 0}
+.btn{display:block;width:100%;border:0;border-radius:999px;padding:13px 16px;font:700 15px/1.2 inherit;font-family:inherit;background:var(--berry);color:#fff;cursor:pointer;text-align:center;text-decoration:none;margin-top:10px}
+.btn.sub{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.small{display:inline-block;width:auto;padding:7px 14px;font-size:13px;margin:0}
+.btn:disabled{opacity:.4}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font:500 13px inherit;font-family:inherit;color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--berry);border-color:var(--berry);color:#fff}
+.q{font-size:14px;font-weight:700;margin:12px 0 2px}.q span{font-weight:500;color:var(--sub);font-size:12px;margin-left:6px}
+.grp{font-size:12px;color:var(--sub);margin:6px 0 0}
+select,input[type=text]{font:inherit;font-size:15px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);width:100%}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{border-top:1px solid var(--line);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.hist li:first-child{border-top:0}
+.hist .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--berry-soft);color:var(--berry);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+.hist .b{flex:1;min-width:0;font-size:13px;line-height:1.5}
+.hist .b .o{color:var(--ink)}.hist .b .m{color:var(--sub);font-size:12px}
+.fav{display:flex;flex-wrap:wrap;gap:6px}
+.fav span{background:var(--cream);border-radius:10px;padding:5px 10px;font-size:13px}
+.past{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}.past .muted{margin-right:4px}
+.notice{border-radius:14px;padding:12px 14px;margin:0 0 14px;font-size:14px;line-height:1.6}
+.notice.err{background:#fde8e4;color:#8a2c1b}.notice.ok{background:#e2f2ea;color:#245c43}
+.sheet-bg{position:fixed;inset:0;background:rgba(60,40,30,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:var(--card);width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
+.sheet h3{margin:0 0 4px;font-size:19px;text-align:center}
+.big-stamp{width:96px;height:96px;margin:6px auto 4px;border-radius:50%;background:var(--berry);border:3px solid var(--berry-dark);display:flex;align-items:center;justify-content:center;animation:pop .7s ease-out}
+.big-stamp svg{width:76%;height:76%}
+.pin{display:flex;justify-content:center;gap:10px;margin:14px 0}
+.pin i{width:40px;height:48px;border-radius:10px;border:2px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:280px;margin:0 auto}
+.keys button{font:700 20px inherit;font-family:inherit;padding:12px 0;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.stars{display:flex;gap:4px;margin:4px 0 8px}.stars button{border:0;background:none;font-size:30px;color:var(--line);padding:0 2px;cursor:pointer}.stars button[aria-pressed=true]{color:#f2a93b}
+textarea{font:inherit;font-size:15px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);width:100%;background:#fff;color:var(--ink)}
+.used{font-size:30px;font-weight:700;color:var(--ok);text-align:center;margin:10px 0 0}
+.switch{display:flex;gap:8px}
+.switch .chip{flex:1;text-align:center}
+footer{text-align:center;color:var(--sub);font-size:11px;margin-top:20px}
+a{color:var(--berry)}
+</style>
+</head>
+<body>
+<main>
+  <h1 class="sign" id="sign"></h1>
+  <p class="tag" id="tagline"></p>
+  <div id="notice"></div>
+  <div id="consent"></div>
+  <div id="reward"></div>
+  <section class="panel" id="card"></section>
+  <section class="panel" id="howto">
+    <h2>スタンプのため方</h2>
+    <p class="muted">お会計のときに、お店の画面に出ているQRをスマホのカメラで読んでください。1回のご来店につき1個スタンプが押されます。<br>登録やログインはいりません。記録はこのスマホのブラウザに残ります（ブラウザの履歴やデータを消すとカードも消えます）。</p>
+  </section>
+  <section class="panel" id="favs" hidden></section>
+  <section class="panel" id="history" hidden></section>
+  <section class="panel" id="keep"></section>
+  <section class="panel" id="about"></section>
+  <footer id="foot"></footer>
+</main>
+<div id="sheet"></div>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+"use strict";
+const C=window.CARD, $=s=>document.querySelector(s);
+const KEY="crepe-card-v1", AKEY="crepe-card-anon", QKEY="crepe-card-outbox";
+const PREFS=["北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"];
+const MOON=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M40 8a24 24 0 1 0 16 38A20 20 0 0 1 40 8z" fill="#ffd23f" stroke="#e9a400" stroke-width="2" stroke-linejoin="round"/><path d="M50 12l1.6 3.6 3.9.4-2.9 2.6.8 3.8-3.4-2-3.4 2 .8-3.8-2.9-2.6 3.9-.4z" fill="#fff4dc"/></svg>`;
+const CREPE=`<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M14 24 L32 60 L50 24Z" fill="#c99a63" stroke="#8a5f33" stroke-width="2" stroke-linejoin="round"/><path d="M20 30 L32 54 M26 27 L36 48 M44 27 L34 48" stroke="#a97842" stroke-width="1.5" fill="none"/><path d="M12 25c0-8 6-13 11-12 2-6 14-6 17 0 6-1 12 4 12 12z" fill="#fffaf0" stroke="#e6d3b3" stroke-width="2"/><circle cx="25" cy="15" r="6" fill="#e4572e"/><path d="M22 10l3 2 3-2" stroke="#4e9a5d" stroke-width="2" fill="none"/><circle cx="39" cy="17" r="4.5" fill="#5b3a2a"/><path d="M33 22c3-3 7-3 9 0" stroke="#5b3a2a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`;
+
+function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k)||"null")??d}catch(e){return d}}
+function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
+function load(){const s=lsGet(KEY,null)||{};return {stamps:s.stamps||[],redeemed:s.redeemed||[],profile:s.profile||null,profileAsked:!!s.profileAsked,consent:s.consent??null,bk:s.bk||"",drive:!!s.drive}}
+let S=load();
+function save(quiet){lsSet(KEY,S);if(!quiet)queueSync()}
+function anonId(){let id=lsGet(AKEY,"");if(!id){id=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-6);lsSet(AKEY,id)}return id}
+const locName=id=>(C.locations.find(l=>l.id===id)||{name:id}).name;
+const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}`};
+const fmtFull=t=>{const d=new Date(t);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`};
+
+/* ---------- お店への匿名の記録（カードを使う人全員。はじめに了承してもらう） ---------- */
+const ROUTE=(()=>{const q=new URLSearchParams(location.search);if(q.has("k"))return "お店のQR";const r=document.referrer+navigator.userAgent;
+  if(/instagram/i.test(r))return "Instagram";if(/line\.me|Line\//i.test(r))return "LINE";if(/(t\.co|twitter|x\.com)/i.test(r))return "X";return "直接"})();
+const DEVICE=/iPhone|iPad|iPod/i.test(navigator.userAgent)?"iPhone":/Android/i.test(navigator.userAgent)?"Android":"その他";
+function track(type,extra){
+  if(!C.trackUrl||S.consent!==true)return;
+  const p=S.profile||{};
+  const ev={id:anonId(),type,t:Date.now(),age:p.age||"",gender:p.gender||"",pref:p.pref||"",city:p.city||"",route:ROUTE,device:DEVICE,...(extra||{})};
+  // 同じ来店の注文を直したときは、送る前のものを新しいもので置きかえる
+  const q=lsGet(QKEY,[]).filter(x=>!(type==="order"&&x.type==="order"&&x.v===ev.v));q.push(ev);lsSet(QKEY,q.slice(-200));
+  clearTimeout(track.timer);track.timer=setTimeout(flush,2000);
+}
+let flushing=false;
+async function flush(){
+  if(!C.trackUrl||flushing||navigator.onLine===false)return;const q=lsGet(QKEY,[]);if(!q.length)return;flushing=true;
+  try{await fetch(C.trackUrl,{method:"POST",mode:"no-cors",keepalive:true,headers:{"Content-Type":"text/plain"},body:JSON.stringify({events:q})});
+    const sent=new Set(q.map(x=>JSON.stringify(x)));lsSet(QKEY,lsGet(QKEY,[]).filter(x=>!sent.has(JSON.stringify(x))))}catch(e){}
+  flushing=false;
+}
+addEventListener("online",flush);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flush()});
+const orderExtra=(v)=>{const s=S.stamps[v-1],o=s.order||{},qt=o.qty||{};return {v,at:s.t,loc:locName(s.loc),spot:s.spot||"",code:s.code||"",src:o.items&&o.items.length?(o.staff?"お店":"お客さん"):"",items:(o.items||[]).map(x=>qt[x]>1?x+"×"+qt[x]:x).join("／"),reasons:(o.reasons||[]).join("／"),with:o.with||"",scene:o.scene||"",rating:o.rating||"",memo:o.memo||"",same:o.same?"いつもの":""}};
+
+/* ---------- QRを読んだとき ---------- */
+function handleScan(){
+  const q=new URLSearchParams(location.search);if(!q.has("k"))return null;
+  const loc=q.get("l")||"",day=q.get("d")||"",spot=q.get("p")||"",k=q.get("k"),oq=q.get("o")||"",cq=(q.get("c")||"").replace(/\D/g,"").slice(0,4);
+  history.replaceState(null,"",location.pathname);
+  if(!C.locations.some(l=>l.id===loc)||qrSig(loc,day,spot+(oq||cq?"|"+oq+"|"+cq:""))!==k)return {err:"このQRは読み取れませんでした。お店の画面に出ているQRをもう一度読んでください。"};
+  if(day!==ymd())return {err:"このQRは別の日のものです。お店の画面に出ている今日のQRを読んでください。"};
+  // 1来店1個。同じQRをその場で読み直しても増えないよう、前のスタンプから少し時間をあける
+  const gap=(C.minGapHours??3)*3600e3,last=S.stamps.filter(x=>!x.manual).pop();
+  if(last&&Date.now()-last.t<gap)return {info:"このご来店のスタンプはもう押してあります。また来てくださいね。"};
+  // 照合番号：お店の紙の伝票に書き写して、シートの来店と1件ずつ突き合わせるための3桁
+  //   スタッフ画面で注文を押したQRなら、その番号と注文をそのまま使う
+  const code=cq||String(Math.floor(Math.random()*900)+100), staff=decodeOrder(oq);
+  const order=staff.length?{items:staff.map(x=>x.name),qty:Object.fromEntries(staff.filter(x=>x.n>1).map(x=>[x.name,x.n])),staff:true}:null;
+  S.stamps.push({t:Date.now(),loc,spot,code,order});save();
+  const v=S.stamps.length;track("stamp",{v,loc:locName(loc),spot,code});if(order)track("order",orderExtra(v));
+  return {stamped:v};
+}
+
+/* ---------- 画面 ---------- */
+// カードは特典を使ったかどうかに関係なく、満タンになったら次のカードへ進む。特典はチケットとして別に残る
+function counts(){const total=S.stamps.length,used=S.redeemed.length,earned=Math.floor(total/C.goal);
+  // ちょうど満タンになったときは、そのカードを見せたまま「次から2枚目」と伝える
+  const justFull=total>0&&total%C.goal===0, cardNo=justFull?earned:earned+1;
+  return {total,used,earned,avail:earned-used,cardNo,justFull,onCard:total-(cardNo-1)*C.goal}}
+function slotsHtml(cardNo,popIdx){let h="";for(let i=0;i<C.goal;i++){const idx=(cardNo-1)*C.goal+i,s=S.stamps[idx];
+  h+=s?`<div class="slot on${popIdx===idx+1?" pop":""}">${MOON}<small>${fmt(s.t)}</small></div>`:`<div class="slot${i===C.goal-1?" last":""}">${i===C.goal-1?CREPE:i+1}</div>`}return h}
+function pastCards(c){const done=c.cardNo-1;if(done<1)return "";
+  return `<div class="past"><span class="muted">これまでのカード</span>${Array.from({length:done},(_,k)=>`<button type="button" class="chip" data-card="${k+1}">${k+1}枚目 ${k<c.used?"✓使用済み":"🎫未使用"}</button>`).join("")}</div>`}
+function openCard(n){const used=n<=S.redeemed.length;openSheet(`<h3>${n}枚目のカード</h3><div class="slots" style="margin:14px 0 8px">${slotsHtml(n)}</div>
+  <p class="muted" style="text-align:center">${used?`特典は ${fmt(S.redeemed[n-1].t)} に使いました`:"特典はまだ使っていません"}</p><button class="btn sub" id="pc-close">閉じる</button>`);$("#pc-close").onclick=closeSheet}
+function render(popIdx){
+  $("#sign").innerHTML=`<small>${esc(C.signTop||"")}</small><b>${esc((C.signName||[C.shop])[0])}<em>${esc((C.signName||[])[1]||"")}</em>${MOON}</b>`;$("#tagline").textContent=C.tagline;document.title=C.shop+" "+C.tagline;
+  const c=counts();
+  $("#card").innerHTML=`<div class="card-head"><b>${c.cardNo}枚目のカード</b><span>これまで ${c.total} 回来店</span></div><div class="slots">${slotsHtml(c.cardNo,popIdx)}</div>
+    ${c.justFull?`<p class="left">${c.cardNo}枚目が満タンになりました🎉<br><span class="muted">次のご来店から ${c.cardNo+1}枚目のカードになります</span></p>`:`<p class="left">あと <b>${C.goal-c.onCard}</b> 個で「${esc(C.reward)}」</p>`}${pastCards(c)}`;
+  document.querySelectorAll("[data-card]").forEach(b=>b.onclick=()=>openCard(+b.dataset.card));
+  $("#reward").innerHTML=c.avail>0?`<section class="panel reward"><div class="muted">特典が使えます${c.avail>1?`（${c.avail}枚）`:""}</div><span class="crepe">${CREPE}</span><h2>${esc(C.reward)}</h2>
+    <p class="muted">お会計のときにスタッフへこの画面を見せてください。</p><button class="btn" id="use">特典を使う</button></section>`:"";
+  if(c.avail>0)$("#use").onclick=openRedeem;
+  renderConsent();renderFavs();renderHistory();renderKeep();renderAbout();
+  $("#foot").innerHTML=`${C.motto?`<p class="motto">${esc(C.motto)}</p>`:""}${esc(C.shop)}`;
+}
+function renderConsent(){
+  // カードを使う人は全員、匿名で来店の記録をお店に送る（名前・連絡先は取らない）。はじめに一度だけ了承してもらう
+  const need=!!C.trackUrl&&S.consent!==true;document.body.classList.toggle("gate",need);
+  if(!need){$("#consent").innerHTML="";return}
+  $("#consent").innerHTML=`<section class="panel"><h2>はじめにお読みください</h2>
+    <p class="muted">このスタンプカードは、来店の日と場所、ご注文・決め手・年代などを<b>お名前や連絡先なしの匿名</b>でお店に送り、メニューづくりやサービスの見直しに使います。位置情報は送りません。カードをやめるときは、下の「データについて」の「カードを消す」で記録を集計から外せます。</p>
+    <button class="btn" id="c-yes">了承してはじめる</button></section>`;
+  $("#c-yes").onclick=()=>{setConsent(true);if(pendingOrder){const v=pendingOrder;pendingOrder=0;setTimeout(()=>openOrder(v,true),300)}};
+}
+let pendingOrder=0;
+function setConsent(v){const was=S.consent;S.consent=v;save();if(v&&was!==true){track("consent",{what:"協力する"});S.stamps.forEach((s,i)=>{track("stamp",{v:i+1,loc:locName(s.loc),spot:s.spot||"",at:s.t,code:s.code||""});if(s.order)track("order",orderExtra(i+1))});openDay()}else if(!v){lsSet(QKEY,[])}render()}
+function renderFavs(){
+  const n={};S.stamps.forEach(s=>(s.order?.items||[]).forEach(x=>n[x]=(n[x]||0)+1));
+  const top=Object.entries(n).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  $("#favs").hidden=!top.length;
+  $("#favs").innerHTML=`<h2>あなたのお気に入り</h2><div class="fav">${top.map(([k,v])=>`<span>${esc(k)} ×${v}</span>`).join("")}</div>`;
+}
+function renderHistory(){
+  $("#history").hidden=!S.stamps.length;
+  $("#history").innerHTML=`<h2>来店の記録</h2><ul class="hist">${S.stamps.map((s,i)=>({s,i})).reverse().slice(0,30).map(({s,i})=>{const o=s.order;
+    return `<li><div class="n">${i+1}</div><div class="b"><div>${fmtFull(s.t)}　${esc(locName(s.loc))}${s.spot?`（${esc(s.spot)}）`:""}</div>
+      ${o&&o.items?.length?`<div class="o">${esc(o.items.join("・"))}</div>`:""}${o&&o.reasons?.length?`<div class="m">決め手：${esc(o.reasons.join("・"))}</div>`:""}${o&&o.rating?`<div class="m">${"★".repeat(o.rating)}</div>`:""}${o&&o.memo?`<div class="m">「${esc(o.memo)}」</div>`:""}</div>
+      <button class="btn sub small" data-edit="${i+1}">${o?"直す":"注文を書く"}</button></li>`}).join("")}</ul>
+    ${S.redeemed.length?`<p class="muted">特典を使った日：${S.redeemed.map(r=>fmt(r.t)).join("、")}</p>`:""}`;
+  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openOrder(+b.dataset.edit,false));
+}
+function renderAbout(){
+  const p=S.profile;
+  $("#about").innerHTML=`<h2>データについて</h2>
+    <p class="muted">${!C.trackUrl?"このカードの記録はこのスマホの中だけにあり、どこにも送られていません。":"来店の記録を匿名でお店に送っています（お名前・連絡先・位置情報は送りません）。やめるときは「カードを消す」を押してください。"}</p>
+    <p class="muted" style="margin-top:10px">あなたのこと：${p?esc([p.age,p.gender,p.pref,p.city].filter(Boolean).join("・"))||"未回答":"未回答"}</p>
+    <button class="btn sub small" id="a-prof">${p?"変える":"答える"}</button>
+    <button class="btn sub small" id="a-del" style="margin-left:6px">カードを消す</button>
+    <p style="margin:14px 0 0;text-align:right"><a href="#" id="a-staff" style="font-size:12px;color:var(--sub)">スタッフ用：スタンプを直す</a></p>`;
+  $("#a-staff").onclick=e=>{e.preventDefault();askPin("スタッフの方へ","スタンプを直すには、スタッフ番号（4桁）を入れてください。",openFix)};
+  $("#a-prof").onclick=openProfile;
+  $("#a-del").onclick=()=>{if(confirm("このスマホのスタンプと記録をすべて消します。お店に送った記録も集計から外します。元に戻せません。よろしいですか？")){track("delete",{});flush();const bk=S.bk;localStorage.removeItem(KEY);localStorage.removeItem(AKEY);S=load();if(bk)cardCall({action:"unlink",bk}).catch(()=>{});render()}};
+}
+function note(kind,msg){$("#notice").innerHTML=msg?`<div class="notice ${kind}">${esc(msg)}</div>`:""}
+
+/* ---------- 下から出る画面 ---------- */
+function openSheet(html,onClose){
+  $("#sheet").innerHTML=`<div class="sheet-bg"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  const bg=$("#sheet .sheet-bg");bg.onclick=e=>{if(e.target===bg){closeSheet();onClose&&onClose()}};
+}
+function closeSheet(){$("#sheet").innerHTML=""}
+function chips(name,list,sel,multi){return `<div class="chips" data-name="${name}" data-multi="${multi||0}">${list.map(x=>`<button type="button" class="chip" aria-pressed="${(sel||[]).includes(x)}">${esc(x)}</button>`).join("")}</div>`}
+function wireChips(root){root.querySelectorAll(".chips").forEach(g=>{const max=+g.dataset.multi;g.querySelectorAll(".chip").forEach(b=>b.onclick=()=>{
+  const on=b.getAttribute("aria-pressed")==="true";
+  if(!max){g.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed",String(!on));return}
+  if(!on&&max<99&&g.querySelectorAll('[aria-pressed=true]').length>=max)return;b.setAttribute("aria-pressed",String(!on))})})}
+const picked=(root,name)=>[...root.querySelectorAll(`.chips[data-name="${name}"] [aria-pressed=true]`)].map(b=>b.textContent);
+
+// キッチンカー：イベントと同じく毎回くわしく。店舗：1回目と5回ごとだけくわしく、ほかは「いつもの？」の一言だけ
+function orderMode(v,fresh){const s=S.stamps[v-1];if(!fresh)return "full";if(isMobile(s.loc))return "full";
+  const n=S.stamps.slice(0,v).filter(x=>!isMobile(x.loc)).length,every=C.shopDeepEvery||5;return n===1||n%every===0?"full":"light"}
+const isMobile=loc=>!!(C.locations.find(l=>l.id===loc)||{}).mobile;
+function lastShopOrder(v){for(let i=v-2;i>=0;i--){const x=S.stamps[i];if(!isMobile(x.loc)&&x.order&&x.order.items&&x.order.items.length)return x.order}return null}
+function stars(val){return `<div class="stars" data-name="rating">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-pressed="${n<=(val||0)}">★</button>`).join("")}</div>`}
+function wireStars(root){const g=root.querySelector(".stars");if(!g)return;g.querySelectorAll("button").forEach(b=>b.onclick=()=>{const n=+b.dataset.n,cur=+(g.dataset.val||0),to=cur===n?0:n;g.dataset.val=to;
+  g.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.n<=to)))});const on=g.querySelectorAll('[aria-pressed=true]').length;g.dataset.val=on}
+function stampHead(v,fresh,s){return fresh?`<div class="big-stamp">${MOON}</div><h3>スタンプを押しました！</h3><p class="muted" style="text-align:center;margin:0 0 6px">${v}回目のご来店です。ありがとうございます。${s.spot?`<br>${esc(locName(s.loc))}（${esc(s.spot)}）`:""}</p>${s.code?`<div class="code">照合番号 <b>${esc(s.code)}</b><small>${s.order&&s.order.staff?"お店の伝票と同じ番号です":"スタッフにこの番号を見せてください"}</small></div>`:""}`:`<h3>${fmtFull(s.t)} のご注文</h3>`}
+function openOrder(v,fresh){
+  const s=S.stamps[v-1],o=s.order||{},mode=orderMode(v,fresh),askProfile=fresh&&!S.profile&&!S.profileAsked,mobile=isMobile(s.loc);
+  const fixed=!!o.staff;  // スタッフが押した注文はそのまま（お客さんは決め手などだけ答える）
+  if(mode==="light")return fixed?openStaffDone(v,s):openLight(v,s);
+  openSheet(`${stampHead(v,fresh,s)}
+    <p class="muted" style="text-align:center;margin:0">よければ今日のことを教えてください（どれも任意です）</p>
+    ${fixed?`<div class="q">ご注文<span>お店で入力済み</span></div><p class="staff-order">${esc(orderText(o))}</p>`:`<div class="q">ご注文は？<span>いくつでも</span></div>
+    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,o.items,99)}`).join("")}`}
+    <div class="q">それを選んだ決め手は？<span>2つまで</span></div>${chips("reasons",C.reasons,o.reasons,2)}
+    <div class="q">どなたと？</div>${chips("with",C.withWhom,[o.with])}
+    <div class="q">どんなときに？</div>${chips("scene",C.scenes,[o.scene])}
+    ${mobile||o.rating||o.memo?`<div class="q">好き度</div>${stars(o.rating)}
+    <div class="q">ひとこと感想</div><textarea id="o-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(o.memo||"")}</textarea>`:""}
+    ${askProfile?`<div class="q">あなたのこと<span>最初の1回だけ・任意</span></div>${profileFields({})}`:""}
+    <button class="btn" id="o-save">記録する</button><button class="btn sub" id="o-skip">${fresh?"今日はスキップ":"閉じる"}</button>`,()=>afterOrder(fresh));
+  const root=$("#sheet");wireChips(root);wireStars(root);if($("#p-pref"))$("#p-pref").onchange=e=>e.target.dataset.touched=1;
+  $("#o-save").onclick=()=>{
+    s.order={items:fixed?o.items:picked(root,"items"),...(fixed?{qty:o.qty,staff:true}:{}),reasons:picked(root,"reasons"),with:picked(root,"with")[0]||"",scene:picked(root,"scene")[0]||"",
+      rating:+(root.querySelector(".stars")?.dataset.val||0),memo:($("#o-memo")?.value||"").trim().slice(0,200)};
+    if(askProfile){S.profileAsked=true;const p=readProfile(root);if(p)S.profile=p}
+    save();if(askProfile&&S.profile)track("profile",{});track("order",orderExtra(v));closeSheet();afterOrder(fresh);
+  };
+  $("#o-skip").onclick=()=>{if(askProfile){S.profileAsked=true;save()}closeSheet();afterOrder(fresh)};
+}
+const orderText=o=>(o.items||[]).map(x=>(o.qty||{})[x]>1?x+"×"+o.qty[x]:x).join("・");
+// 店舗の2回目以降で、注文をスタッフが入れてあるとき：聞くことはないので、スタンプと照合番号だけ見せる
+function openStaffDone(v,s){
+  openSheet(`${stampHead(v,true,s)}<div class="q" style="text-align:center">今日のご注文</div><p class="staff-order">${esc(orderText(s.order))}</p>
+    <button class="btn" id="sd-ok">閉じる</button>`,()=>afterOrder(true));
+  $("#sd-ok").onclick=()=>{closeSheet();afterOrder(true)};
+}
+// 店舗の2回目以降：メニューを並べ、前回のご注文に印をつけておく。同じならそのまま1タップで記録（メニュー名で残る）
+function openLight(v,s){
+  const last=lastShopOrder(v),pre=last?last.items:[];
+  openSheet(`${stampHead(v,true,s)}
+    <div class="q">今日のご注文は？<span>任意</span></div>
+    ${last?`<p class="muted" style="margin:-4px 0 8px">前回と同じものに印をつけています。ちがうときはタップで変えてください。</p>`:""}
+    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,pre,99)}`).join("")}
+    <button class="btn" id="l-save">これにしました</button><button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
+  const root=$("#sheet");wireChips(root);
+  $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length){closeSheet();return afterOrder(true)}
+    const same=!!last&&items.length===pre.length&&items.every(x=>pre.includes(x));
+    s.order={items,same};save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
+  $("#l-skip").onclick=()=>{closeSheet();afterOrder(true)};
+}
+function afterOrder(fresh){render();if(fresh&&DRIVE_MODE&&S.drive&&!(dToken&&Date.now()<dExp))driveConnect(true);const c=counts();if(fresh&&c.justFull&&c.avail>0)setTimeout(openRedeemHint,250)}
+function openRedeemHint(){openSheet(`<h3>🎉 カードが満タンになりました</h3><p class="muted" style="text-align:center">「${esc(C.reward)}」の特典がつきました。<br>次のご来店からは${counts().cardNo+1}枚目のカードになります。特典は次回以降でも使えます。<br>今日使うときは、このままスタッフに見せてください。</p>
+  <button class="btn" id="r-now">今日使う</button><button class="btn sub" id="r-later">次回に使う</button>`);$("#r-now").onclick=openRedeem;$("#r-later").onclick=closeSheet}
+
+function profileFields(p){return `<div class="grp">年代</div>${chips("age",C.ages,[p.age])}<div class="grp">性別</div>${chips("gender",C.genders,[p.gender])}
+  <div class="grp">お住まい</div><div class="row2"><select id="p-pref"><option value="">都道府県</option>${PREFS.map(x=>`<option${x===(p.pref||C.defaultPref)?" selected":""}>${x}</option>`).join("")}</select>
+  <input type="text" id="p-city" placeholder="市区町村" value="${esc(p.city||"")}"></div>`}
+function readProfile(root){const sel=$("#p-pref"),p={age:picked(root,"age")[0]||"",gender:picked(root,"gender")[0]||"",pref:sel.value,city:$("#p-city").value.trim().slice(0,20)};
+  // 最初から選んである都道府県だけなら、答えていないものとして扱う
+  if(!p.age&&!p.gender&&!p.city&&!sel.dataset.touched)p.pref="";return Object.values(p).some(Boolean)?p:null}
+function openProfile(){openSheet(`<h3>あなたのこと</h3><p class="muted" style="text-align:center">どれも任意です。お店が「どんな方に来ていただいているか」を知るために使います。</p>${profileFields(S.profile||{})}
+  <button class="btn" id="p-save">保存する</button><button class="btn sub" id="p-close">閉じる</button>`);
+  const root=$("#sheet");wireChips(root);$("#p-pref").onchange=e=>e.target.dataset.touched=1;
+  $("#p-save").onclick=()=>{S.profile=readProfile(root);S.profileAsked=true;save();track("profile",{});closeSheet();render()};$("#p-close").onclick=closeSheet}
+
+function askPin(title,msg,onOk){
+  let code="";
+  const draw=()=>{$("#pin").innerHTML=[0,1,2,3].map(i=>`<i>${code[i]?"●":""}</i>`).join("")};
+  openSheet(`<h3>${esc(title)}</h3><p class="muted" style="text-align:center">${msg}</p>
+    <div class="pin" id="pin"></div><div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"←"].map(k=>`<button type="button" ${k===""?"disabled style=visibility:hidden":""} data-k="${k}">${k}</button>`).join("")}</div>
+    <p id="pin-msg" class="muted" style="text-align:center;min-height:1.5em"></p><button class="btn sub" id="pin-close">閉じる</button>`);
+  draw();$("#pin-close").onclick=closeSheet;
+  document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k;if(k==="←")code=code.slice(0,-1);else if(code.length<4)code+=k;draw();
+    if(code.length===4){if(code===String(C.staffPin)){onOk()}else{$("#pin-msg").textContent="番号がちがいます";code="";setTimeout(draw,300)}}
+  });
+}
+function openRedeem(){askPin("スタッフの方へ",`「${esc(C.reward)}」をお渡ししたら、<br>スタッフ番号（4桁）を入れて使用済みにしてください。`,redeem)}
+// スタッフ用：データが消えたお客さんのスタンプを手で戻す（来店としては数えない）
+function openFix(){
+  let n=S.stamps.length;const base=n;
+  const draw=()=>{$("#fx-n").textContent=n;$("#fx-d").textContent=n===base?"":`（${n>base?"+":""}${n-base}）`};
+  openSheet(`<h3>スタンプを直す</h3><p class="muted" style="text-align:center">スタンプの数を合わせて「保存」を押してください。<br>手で足した分は来店の集計には入りません。</p>
+    <div style="display:flex;align-items:center;justify-content:center;gap:18px;margin:16px 0"><button class="btn sub small" id="fx-m" style="font-size:22px;width:56px">−</button>
+    <div style="text-align:center"><b id="fx-n" style="font-size:40px"></b><div id="fx-d" class="muted"></div></div><button class="btn sub small" id="fx-p" style="font-size:22px;width:56px">＋</button></div>
+    <button class="btn" id="fx-save">保存</button><button class="btn sub" id="fx-close">閉じる</button>`);
+  draw();$("#fx-m").onclick=()=>{if(n>0)n--;draw()};$("#fx-p").onclick=()=>{n++;draw()};$("#fx-close").onclick=closeSheet;
+  $("#fx-save").onclick=()=>{const d=n-base,t=Date.now();
+    if(d>0)for(let i=0;i<d;i++)S.stamps.push({t:t-(d-i)*1000,loc:C.locations[0].id,spot:"",order:null,manual:true});
+    if(d<0)S.stamps.splice(S.stamps.length+d,-d);
+    S.redeemed=S.redeemed.slice(0,Math.floor(S.stamps.length/C.goal));
+    if(d<0)replaceNext=true;save();if(d)track("fix",{n:d});closeSheet();render();note("ok",`スタンプを${Math.abs(d)}個${d>=0?"足し":"減らし"}ました。`)};
+}
+function redeem(){
+  const t=Date.now();S.redeemed.push({t});save();track("redeem",{v:S.stamps.length,n:S.redeemed.length});
+  openSheet(`<div class="used">使用済み</div><p style="text-align:center;font-size:18px;margin:6px 0">${esc(C.reward)}</p><p class="muted" style="text-align:center">${fmtFull(t)}<br>${S.redeemed.length}回目の特典です。ありがとうございました！</p><button class="btn" id="u-ok">閉じる</button>`);
+  $("#u-ok").onclick=()=>{closeSheet();render()};
+}
+
+/* ---------- カードを守る：Googleでログイン（任意）＋ホーム画面に追加 ---------- */
+// お店のシートには、GoogleのIDを合言葉で別の記号に変えたもの（控え番号）とカードの中身だけを残す。名前・メールは保存しない
+const IN_APP=/Line\/|Instagram|FBAN|FBAV/i.test(navigator.userAgent);
+const STANDALONE=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const IS_IOS=/iPhone|iPad|iPod/i.test(navigator.userAgent);
+async function cardCall(body){
+  const r=await fetch(C.trackUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(body)});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||"failed");return j}
+const cardData=()=>({stamps:S.stamps,redeemed:S.redeemed,profile:S.profile});
+function applyCard(j){
+  S.bk=j.bk||S.bk;S.stamps=j.card.stamps||[];S.redeemed=j.card.redeemed||[];if(j.card.profile){S.profile=j.card.profile;S.profileAsked=true}
+  if(j.aid)lsSet(AKEY,j.aid);save(true);render()}
+let syncTimer=null,replaceNext=false;
+function queueSync(){if(DRIVE_MODE)return driveQueue();if(!S.bk||!C.trackUrl)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,1500)}
+async function syncNow(){if(!S.bk)return;const replace=replaceNext;replaceNext=false;try{applyCard(await cardCall({action:"sync",bk:S.bk,aid:anonId(),card:cardData(),replace}))}catch(e){}}
+async function onGoogle(resp){
+  note("ok","Googleで確認しています…");
+  try{const before=S.stamps.length;const j=await cardCall({action:"link",credential:resp.credential,aid:anonId(),card:cardData()});applyCard(j);
+    note("ok",S.stamps.length>before?`カードを戻しました（スタンプ ${S.stamps.length} 個）。`:"このカードをGoogleアカウントで守りました。")}
+  catch(e){note("err","うまくつながりませんでした。少し時間をおいてもう一度お試しください。")}
+}
+function renderKeep(){
+  if(DRIVE_MODE)return renderKeepDrive();
+  const el=$("#keep"),g=!!(C.googleClientId&&C.trackUrl);
+  const a2hs=!STANDALONE&&!lsGet("crepe-card-a2hs-hide",0);
+  if(!g&&!a2hs){el.hidden=true;return}el.hidden=false;
+  el.innerHTML=`<h2>カードをなくさないために</h2>
+    ${g?(S.bk?`<p class="muted">✓ Googleアカウントで守られています。スマホのデータが消えても、機種を変えても、もう一度ログインすればカードが戻ります。</p>
+        <button class="btn sub small" id="k-off">Google連携を外す</button>`
+      :`<p class="muted">Googleでログインしておくと、スマホのデータが消えたり機種を変えたりしても、カードを戻せます。<b>お名前やメールアドレスはお店に保存しません。</b>前のスマホで連携していた方も、ログインするとカードが戻ります。</p>
+        ${IN_APP?`<p class="notice err" style="margin:8px 0 0">LINEやInstagramの中の画面ではGoogleログインが使えません。右上のメニューから「ブラウザで開く」を選んでください。</p>`:`<div id="g-btn" style="display:flex;justify-content:center;margin-top:10px;min-height:44px"></div>`}`):""}
+    ${a2hs?`<div style="${g?"border-top:1px dashed var(--line);margin-top:14px;padding-top:12px":""}"><p class="muted" style="margin:0"><b>ホーム画面に追加</b>すると、アプリのようにすぐ開けて、カードも消えにくくなります。<br>${IS_IOS?"Safariの下の共有ボタン（□↑）→「ホーム画面に追加」":"Chromeの右上のメニュー（︙）→「ホーム画面に追加」"}</p>
+      <button class="btn sub small" id="k-hide" style="margin-top:8px">追加した・閉じる</button></div>`:""}`;
+  if(a2hs)$("#k-hide").onclick=()=>{lsSet("crepe-card-a2hs-hide",1);renderKeep()};
+  if(g&&S.bk)$("#k-off").onclick=async()=>{if(!confirm("Google連携を外します。お店のシートに控えていたカードも消えます。このスマホのカードはそのまま残ります。"))return;
+    try{await cardCall({action:"unlink",bk:S.bk})}catch(e){}S.bk="";save(true);render();note("ok","Google連携を外しました。")};
+  if(g&&!S.bk&&!IN_APP)drawGoogle();
+}
+let gsiLoading=null;
+function drawGoogle(){
+  const go=()=>{const el=$("#g-btn");if(!el||!window.google?.accounts?.id)return;
+    google.accounts.id.initialize({client_id:C.googleClientId,callback:onGoogle,ux_mode:"popup",auto_select:false,itp_support:true});
+    google.accounts.id.renderButton(el,{theme:"outline",size:"large",shape:"pill",text:"signin_with",locale:"ja",width:260})};
+  if(window.google?.accounts?.id)return go();
+  if(!gsiLoading){gsiLoading=new Promise(r=>{const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=r;document.head.appendChild(sc)})}
+  gsiLoading.then(go);
+}
+
+/* ---------- 方式B：お客さん自身のGoogleドライブに控える（お店には何も残らない） ---------- */
+// ドライブの「アプリ専用の隠しフォルダ」(appDataFolder) だけを使う。ほかのファイルは見えないし、触れない
+const DRIVE_MODE=C.backupMode==="drive"&&!!C.googleClientId;
+const DRIVE_FILE="crepe-card.json",DRIVE_API="https://www.googleapis.com";
+let dToken=null,dExp=0,dFileId=null,dClient=null,dPending=false;
+function mergeCards(a,b){
+  const st={};[...(a.stamps||[]),...(b.stamps||[])].forEach(x=>{if(!x||!x.t)return;const k=Math.round(x.t/1000);if(!st[k]||(x.order&&!st[k].order)||(x.order&&(b.stamps||[]).includes(x)))st[k]=x});
+  const rd={};[...(a.redeemed||[]),...(b.redeemed||[])].forEach(x=>{if(x&&x.t)rd[Math.round(x.t/1000)]=x});
+  return {stamps:Object.keys(st).sort((x,y)=>x-y).map(k=>st[k]),redeemed:Object.keys(rd).sort((x,y)=>x-y).map(k=>rd[k]),profile:b.profile||a.profile||null}}
+function loadGsi(){if(window.google?.accounts?.oauth2)return Promise.resolve();
+  if(!gsiLoading){gsiLoading=new Promise(r=>{const sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;sc.onload=r;document.head.appendChild(sc)})}return gsiLoading}
+// ボタンを押したときだけGoogleの確認画面を出す（勝手に出さない）
+function driveAuth(prompt){return new Promise((ok,ng)=>{loadGsi().then(()=>{
+  dClient=google.accounts.oauth2.initTokenClient({client_id:C.googleClientId,scope:"https://www.googleapis.com/auth/drive.appdata",
+    callback:t=>{if(t.error)return ng(t);dToken=t.access_token;dExp=Date.now()+(t.expires_in-60)*1000;ok()},error_callback:ng});
+  dClient.requestAccessToken({prompt})})})}
+async function dfetch(path,opt){const r=await fetch(DRIVE_API+path,{...opt,headers:{Authorization:"Bearer "+dToken,...(opt&&opt.headers||{})}});if(!r.ok)throw new Error("drive "+r.status);return r}
+async function driveSync(){
+  if(!dFileId){const j=await (await dfetch(`/drive/v3/files?spaces=appDataFolder&fields=files(id)&q=${encodeURIComponent(`name='${DRIVE_FILE}'`)}`)).json();dFileId=j.files&&j.files[0]?j.files[0].id:null}
+  let remote={};if(dFileId)remote=await (await dfetch(`/drive/v3/files/${dFileId}?alt=media`)).json();
+  const card=mergeCards(remote,cardData()),body=JSON.stringify(card);
+  if(dFileId)await dfetch(`/upload/drive/v3/files/${dFileId}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body});
+  else{const b="crepe"+Date.now(),meta=JSON.stringify({name:DRIVE_FILE,parents:["appDataFolder"]});
+    const j=await (await dfetch(`/upload/drive/v3/files?uploadType=multipart&fields=id`,{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+b},
+      body:`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`})).json();dFileId=j.id}
+  S.stamps=card.stamps;S.redeemed=card.redeemed;if(card.profile){S.profile=card.profile;S.profileAsked=true}
+  S.drive=true;dPending=false;save(true);render();return card}
+function driveQueue(){if(!S.drive)return;if(dToken&&Date.now()<dExp){clearTimeout(syncTimer);syncTimer=setTimeout(()=>driveSync().catch(()=>{dPending=true;renderKeep()}),1500)}else{dPending=true}}
+async function driveConnect(quiet){
+  if(quiet===true){try{await driveAuth("");await driveSync()}catch(e){dPending=true;renderKeep()}return}
+  try{const before=S.stamps.length;await driveAuth(S.drive?"":"consent");note("ok","Googleドライブを確認しています…");await driveSync();
+    note("ok",S.stamps.length>before?`カードを戻しました（スタンプ ${S.stamps.length} 個）。`:"あなたのGoogleドライブにカードを保存しました。")}
+  catch(e){note("err","Googleドライブにつながりませんでした。もう一度お試しください。")}}
+function renderKeepDrive(){
+  const el=$("#keep"),a2hs=!STANDALONE&&!lsGet("crepe-card-a2hs-hide",0);el.hidden=false;
+  const gbtn=(id,label)=>`<button type="button" id="${id}" style="display:flex;align-items:center;gap:10px;margin:10px auto 0;border:1px solid #dadce0;border-radius:999px;background:#fff;padding:10px 22px;font:500 14px sans-serif;color:#3c4043"><b style="color:#4285f4;font:700 18px sans-serif">G</b>${label}</button>`;
+  el.innerHTML=`<h2>カードをなくさないために</h2>
+    ${S.drive?`<p class="muted">✓ <b>あなたのGoogleドライブ</b>にカードを保存しています。お店からは見えません。スマホのデータが消えても、機種を変えても、ここからもう一度つなげばカードが戻ります。</p>
+        ${dPending?gbtn("d-sync","最新のカードをドライブに保存"):""}<button class="btn sub small" id="d-off" style="margin-top:10px">ドライブへの保存をやめる</button>`
+      :`<p class="muted">カードを<b>あなた自身のGoogleドライブ</b>（アプリ専用の見えない場所）に保存できます。<b>お店には、お名前もメールも控えも何も残りません。</b>ドライブのほかのファイルを見ることもありません。前のスマホで保存していた方は、つなぐとカードが戻ります。</p>
+        ${IN_APP?`<p class="notice err" style="margin:8px 0 0">LINEやInstagramの中の画面ではGoogleが使えません。右上のメニューから「ブラウザで開く」を選んでください。</p>`:gbtn("d-on","Googleドライブに保存する")}`}
+    ${a2hs?`<div style="border-top:1px dashed var(--line);margin-top:14px;padding-top:12px"><p class="muted" style="margin:0"><b>ホーム画面に追加</b>すると、アプリのようにすぐ開けて、カードも消えにくくなります。<br>${IS_IOS?"Safariの下の共有ボタン（□↑）→「ホーム画面に追加」":"Chromeの右上のメニュー（︙）→「ホーム画面に追加」"}</p>
+      <button class="btn sub small" id="k-hide" style="margin-top:8px">追加した・閉じる</button></div>`:""}`;
+  if(a2hs)$("#k-hide").onclick=()=>{lsSet("crepe-card-a2hs-hide",1);renderKeep()};
+  if($("#d-on"))$("#d-on").onclick=driveConnect;
+  if($("#d-sync"))$("#d-sync").onclick=driveConnect;
+  if($("#d-off"))$("#d-off").onclick=async()=>{if(!confirm("ドライブへの保存をやめます。ドライブに保存したカードの控えも消します。このスマホのカードはそのまま残ります。"))return;
+    try{if(!dToken||Date.now()>dExp)await driveAuth("");if(!dFileId)await driveSync();if(dFileId)await dfetch(`/drive/v3/files/${dFileId}`,{method:"DELETE"});google.accounts.oauth2.revoke(dToken,()=>{})}catch(e){}
+    dToken=null;dFileId=null;S.drive=false;save(true);render();note("ok","ドライブへの保存をやめました。")};
+}
+
+/* ---------- はじめ ---------- */
+function openDay(){if(S.consent!==true)return;const d=ymd(),seen=lsGet("crepe-card-open","");if(seen!==d){lsSet("crepe-card-open",d);track("open",{})}}
+const r=handleScan();
+render(r&&r.stamped);
+if(r&&r.err)note("err",r.err);else if(r&&r.info)note("ok",r.info);
+openDay();
+if(r&&r.stamped){if(C.trackUrl&&S.consent!==true)pendingOrder=r.stamped;else setTimeout(()=>openOrder(r.stamped,true),700)}
+flush();
+if(S.bk&&!DRIVE_MODE)syncNow();
+if(DRIVE_MODE&&S.drive){dPending=true;renderKeep();loadGsi()}
+</script>
+</body>
+</html>

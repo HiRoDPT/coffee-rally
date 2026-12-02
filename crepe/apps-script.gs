@@ -1,0 +1,193 @@
+/**
+ * クレープ屋スタンプカード 集計用 Apps Script
+ * 使い方
+ *  1. 新しいスプレッドシートを作り、拡張機能 → Apps Script にこのファイルを丸ごと貼る
+ *  2. 関数 setup を1回だけ実行（タブ作成と、10分ごとの集計の自動実行）
+ *  3. デプロイ → 新しいデプロイ → 種類「ウェブアプリ」、実行ユーザー「自分」、アクセス「全員」
+ *  4. 出てきた URL を config.js の trackUrl に貼る
+ *  5. （Googleでカードを守る機能を使うとき）下の GOOGLE_CLIENT_ID に、Google Cloud で作ったクライアントIDを貼り、
+ *     デプロイを管理 → 新しいバージョン で更新。手順は GOOGLE設定手順.md
+ * カード控え タブ：Googleログインした人のカードの控え。控え番号はGoogleのIDを合言葉で別の記号に変えたもので、
+ *   名前・メールアドレスは受け取ってもその場で捨て、どこにも保存しません。
+ * 記録 タブは届いたままの記録（追記のみ）。来店一覧・集計 は記録から10分ごとに作り直します。
+ */
+const TZ = "Asia/Tokyo";
+const GOOGLE_CLIENT_ID = "";   // 例: 1234567890-xxxx.apps.googleusercontent.com
+const CARDS = "カード控え", CARDS_HEAD = ["控え番号", "匿名ID", "スタンプ数", "特典を使った数", "更新日時", "カード"];
+const LOG = "記録", VISITS = "来店一覧", SUM = "集計";
+const LOG_HEAD = ["受信日時","日時","匿名ID","種類","何回目","場所","出店場所","注文","決め手","誰と","シーン","年代","性別","都道府県","市区町村","経路","端末","特典何回目","好き度","感想","いつもの","照合番号","注文の入力"];
+
+function doPost(e) {
+  try {
+    const body = JSON.parse(e.postData.contents || "{}");
+    if (body.action) return json_(handleCard_(body));
+    const evs = (body.events || []).slice(0, 300);
+    const sh = logSheet_();
+    const now = new Date();
+    const rows = evs.map(ev => [now, new Date(Number(ev.at || ev.t) || now), s_(ev.id), s_(ev.type), ev.v || "", s_(ev.loc), s_(ev.spot),
+      s_(ev.items), s_(ev.reasons), s_(ev.with), s_(ev.scene), s_(ev.age), s_(ev.gender), s_(ev.pref), s_(ev.city), s_(ev.route), s_(ev.device), ev.n || "", ev.rating || "", s_(ev.memo), s_(ev.same), s_(ev.code), s_(ev.src)]);
+    if (rows.length) sh.getRange(sh.getLastRow() + 1, 1, rows.length, LOG_HEAD.length).setValues(rows);
+  } catch (err) { console.error(err); }
+  return ContentService.createTextOutput("ok");
+}
+function s_(v) { return String(v == null ? "" : v).slice(0, 300).replace(/^[=+\-@]/, "'$&"); }
+function logSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(LOG);
+  if (!sh) { sh = ss.insertSheet(LOG); sh.appendRow(LOG_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+
+function setup() {
+  logSheet_(); cardSheet_(); cardSecret_();
+  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "refreshAll").forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger("refreshAll").timeBased().everyMinutes(10).create();
+  refreshAll();
+}
+function onOpen() { SpreadsheetApp.getUi().createMenu("スタンプカード").addItem("今すぐ集計", "refreshAll").addToUi(); }
+
+/* ---------- 記録 → 来店一覧・集計 ---------- */
+function refreshAll() {
+  const ss = SpreadsheetApp.getActive();
+  const data = logSheet_().getDataRange().getValues().slice(1);
+  const H = {}; LOG_HEAD.forEach((h, i) => H[h] = i);
+  const deleted = new Set(data.filter(r => r[H["種類"]] === "delete").map(r => r[H["匿名ID"]]));
+  const rows = data.filter(r => r[H["匿名ID"]] && !deleted.has(r[H["匿名ID"]]));
+
+  // 人ごとの最新プロフィール（どの記録にも載ってくるので、いちばん新しい受信のものを使う）
+  const prof = {};
+  rows.forEach(r => { const id = r[H["匿名ID"]], p = [r[H["年代"]], r[H["性別"]], r[H["都道府県"]], r[H["市区町村"]]];
+    if (p.some(Boolean) || !prof[id]) prof[id] = p; });
+  // 来店ごと（匿名ID＋何回目）。注文は直されたら新しいものが勝つ
+  const visits = {};
+  rows.forEach(r => { const ty = r[H["種類"]]; if (ty !== "stamp" && ty !== "order") return;
+    const k = r[H["匿名ID"]] + "#" + r[H["何回目"]];
+    const v = visits[k] || (visits[k] = { id: r[H["匿名ID"]], n: Number(r[H["何回目"]]) || 0, at: r[H["日時"]], loc: "", spot: "", items: "", reasons: "", with: "", scene: "", rating: "", memo: "", same: "", code: "", src: "" });
+    if (r[H["場所"]]) v.loc = r[H["場所"]]; if (r[H["出店場所"]]) v.spot = r[H["出店場所"]]; if (r[H["照合番号"]]) v.code = r[H["照合番号"]];
+    if (ty === "stamp") v.at = r[H["日時"]];
+    if (ty === "order") { v.items = r[H["注文"]]; v.reasons = r[H["決め手"]]; v.with = r[H["誰と"]]; v.scene = r[H["シーン"]]; v.rating = r[H["好き度"]] || ""; v.memo = r[H["感想"]] || ""; v.same = r[H["いつもの"]] || ""; v.src = r[H["注文の入力"]] || ""; } });
+  const list = Object.values(visits).sort((a, b) => a.at - b.at);
+  const redeems = rows.filter(r => r[H["種類"]] === "redeem").length;
+  const opens = new Set(rows.filter(r => r[H["種類"]] === "open").map(r => r[H["匿名ID"]])).size;
+
+  // 来店一覧
+  const W = ["日", "月", "火", "水", "木", "金", "土"];
+  const vRows = list.map(v => { const d = new Date(v.at), p = prof[v.id] || ["", "", "", ""];
+    return [Utilities.formatDate(d, TZ, "yyyy/MM/dd HH:mm"), W[Number(Utilities.formatDate(d, TZ, "u")) % 7], Utilities.formatDate(d, TZ, "H") + "時台", v.code,
+      String(v.id).slice(-6).toUpperCase(), v.n, v.loc, v.spot, v.items, v.reasons, v.with, v.scene, v.rating, v.memo, v.same, v.src, p[0], p[1], p[2], p[3]]; });
+  writeTable_(ss, VISITS, ["日時", "曜日", "時間帯", "照合番号", "お客さん番号", "何回目", "場所", "出店場所", "注文", "決め手", "誰と", "シーン", "好き度", "感想", "いつもの", "注文の入力", "年代", "性別", "都道府県", "市区町村"], vRows);
+
+  // 集計
+  const people = {}; list.forEach(v => (people[v.id] = people[v.id] || []).push(v));
+  const ids = Object.keys(people), repeat = ids.filter(id => people[id].length >= 2).length;
+  const out = [];
+  const block = (title, head, body) => { out.push([title]); out.push(head); body.forEach(r => out.push(r)); out.push([""]); };
+  block("全体（" + Utilities.formatDate(new Date(), TZ, "M/d HH:mm") + " 時点）", ["項目", "数"], [
+    ["カードを開いた人", opens], ["来店した人（スタンプ1個以上）", ids.length], ["来店回数の合計", list.length],
+    ["2回以上来た人（リピーター）", repeat], ["リピート率", ids.length ? Math.round(repeat / ids.length * 100) + "%" : "-"],
+    ["注文を教えてくれた来店", list.filter(v => v.items).length], ["特典を使った回数", redeems]]);
+  const tally = (arr) => { const m = {}; arr.forEach(x => { if (x) m[x] = (m[x] || 0) + 1; }); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const split = s => String(s || "").split("／").filter(Boolean).map(x => x.replace(/×\d+$/, ""));  // 個数（×2など）は外して「何回頼まれたか」で数える
+  const withPct = (t, total) => t.map(([k, n]) => [k, n, total ? Math.round(n / total * 100) + "%" : ""]);
+  const ordered = list.filter(v => v.items);
+  block("人気メニュー（注文を教えてくれた来店のうち）", ["メニュー", "回数", "割合"], withPct(tally(ordered.flatMap(v => split(v.items))), ordered.length));
+  const withReason = list.filter(v => v.reasons);
+  block("選んだ決め手（＝感じているベネフィット）", ["決め手", "回数", "割合"], withPct(tally(withReason.flatMap(v => split(v.reasons))), withReason.length));
+  const pOf = id => prof[id] || ["", "", "", ""];
+  block("どんな方が来ているか（人数）", ["年代・性別", "人数"], tally(ids.map(id => [pOf(id)[0] || "年代未回答", pOf(id)[1] || "性別未回答"].join("・"))));
+  const cross = (label, keyFn, valFn) => { const g = {}; list.forEach(v => { const k = keyFn(v); if (!k) return; (g[k] = g[k] || []).push(...valFn(v)); });
+    return Object.keys(g).sort().map(k => [k, tally(g[k]).slice(0, 3).map(([x, n]) => x + "（" + n + "）").join("、")]); };
+  block("層ごとの人気メニュー TOP3", ["層", "メニュー"], cross("", v => pOf(v.id)[0] && pOf(v.id)[1] ? pOf(v.id)[0] + "・" + pOf(v.id)[1] : "", v => split(v.items)));
+  block("層ごとの決め手 TOP3", ["層", "決め手"], cross("", v => pOf(v.id)[0] && pOf(v.id)[1] ? pOf(v.id)[0] + "・" + pOf(v.id)[1] : "", v => split(v.reasons)));
+  block("誰と来たかごとの人気メニュー TOP3", ["誰と", "メニュー"], cross("", v => v.with, v => split(v.items)));
+  block("場所ごと", ["場所", "来店回数", "人数"], tally(list.map(v => v.loc + (v.spot ? "（" + v.spot + "）" : ""))).map(([k, n]) =>
+    [k, n, new Set(list.filter(v => v.loc + (v.spot ? "（" + v.spot + "）" : "") === k).map(v => v.id)).size]));
+  const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1) : "-";
+  const rated = list.filter(v => Number(v.rating) > 0);
+  const byItem = {}; rated.forEach(v => split(v.items).forEach(x => (byItem[x] = byItem[x] || []).push(Number(v.rating))));
+  block("メニューごとの好き度（★、主にキッチンカー）", ["メニュー", "平均", "件数"], Object.entries(byItem).sort((a, b) => b[1].length - a[1].length).map(([k, a]) => [k, avg(a), a.length]));
+  const shopLater = list.filter(v => v.loc.indexOf("キッチンカー") < 0 && v.n > 1 && v.items);
+  block("店舗のリピーター：いつもの率", ["項目", "数"], [["注文を教えてくれた2回目以降の来店", shopLater.length], ["「いつもの」", shopLater.filter(v => v.same).length],
+    ["いつもの率", shopLater.length ? Math.round(shopLater.filter(v => v.same).length / shopLater.length * 100) + "%" : "-"]]);
+  block("感想（新しい順・最大50件）", ["日時・場所", "感想", "好き度"], list.filter(v => v.memo).slice(-50).reverse().map(v =>
+    [Utilities.formatDate(new Date(v.at), TZ, "M/d") + " " + v.loc + (v.spot ? "（" + v.spot + "）" : ""), v.memo, v.rating ? "★" + v.rating : ""]));
+  block("時間帯", ["時間帯", "来店回数"], tally(vRows.map(r => r[2])).sort((a, b) => parseInt(a[0]) - parseInt(b[0])));
+  block("曜日", ["曜日", "来店回数"], W.map(w => [w, vRows.filter(r => r[1] === w).length]));
+  block("誰と", ["誰と", "回数"], tally(list.map(v => v.with)));
+  block("どんなときに", ["シーン", "回数"], tally(list.map(v => v.scene)));
+  const band = n => n >= 10 ? "10回以上" : n >= 5 ? "5〜9回" : n >= 3 ? "3〜4回" : n + "回";
+  block("来店回数ごとの人数", ["来店回数", "人数"], ["1回", "2回", "3〜4回", "5〜9回", "10回以上"].map(b => [b, ids.filter(id => band(people[id].length) === b).length]));
+  block("お住まい TOP15", ["お住まい", "人数"], tally(ids.map(id => (pOf(id)[2] || "") + (pOf(id)[3] || ""))).slice(0, 15));
+  const width = 3;
+  writeTable_(ss, SUM, null, out.map(r => r.concat(Array(width).fill("")).slice(0, width)));
+}
+function writeTable_(ss, name, head, rows) {
+  let sh = ss.getSheetByName(name); if (!sh) sh = ss.insertSheet(name);
+  sh.clearContents();
+  const all = head ? [head].concat(rows) : rows;
+  if (all.length) sh.getRange(1, 1, all.length, all[0].length).setValues(all);
+  if (head) sh.setFrozenRows(1);
+}
+
+/* ---------- カード控え（Googleでログインした人だけ） ---------- */
+function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function cardSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(CARDS);
+  if (!sh) { sh = ss.insertSheet(CARDS); sh.appendRow(CARDS_HEAD); sh.setFrozenRows(1); }
+  return sh;
+}
+// 控え番号をつくる合言葉。最初に一度だけ自動で作り、スクリプトの中にしまっておく
+function cardSecret_() {
+  const pr = PropertiesService.getScriptProperties();
+  let k = pr.getProperty("CARD_SECRET");
+  if (!k) { k = Utilities.getUuid() + Utilities.getUuid(); pr.setProperty("CARD_SECRET", k); }
+  return k;
+}
+function backupKey_(sub) {
+  return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(String(sub), cardSecret_())).replace(/=+$/, "").slice(0, 32);
+}
+// Googleのログイン証明を確かめ、その人のIDだけを取り出す（名前・メールは使わずに捨てる）
+function googleSub_(credential) {
+  if (!GOOGLE_CLIENT_ID) throw new Error("GOOGLE_CLIENT_ID が未設定です");
+  const r = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(credential), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error("ログインを確認できませんでした");
+  const t = JSON.parse(r.getContentText());
+  if (t.aud !== GOOGLE_CLIENT_ID) throw new Error("ログイン先がちがいます");
+  if (t.iss !== "accounts.google.com" && t.iss !== "https://accounts.google.com") throw new Error("ログイン元がちがいます");
+  if (Number(t.exp) * 1000 < Date.now()) throw new Error("ログインの期限が切れています");
+  return t.sub;
+}
+function handleCard_(b) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    let bk;
+    if (b.action === "link") bk = backupKey_(googleSub_(b.credential));
+    else bk = String(b.bk || "");
+    if (!bk) return { ok: false, error: "no key" };
+    const sh = cardSheet_();
+    const hit = sh.getRange(1, 1, Math.max(sh.getLastRow(), 1), 1).createTextFinder(bk).matchEntireCell(true).findNext();
+    if (b.action === "unlink") { if (hit) sh.deleteRow(hit.getRow()); return { ok: true }; }
+    // sync は一度 link した控え番号だけ受け付ける
+    if (b.action === "sync" && !hit) return { ok: false, error: "unknown" };
+    const old = hit ? JSON.parse(sh.getRange(hit.getRow(), 6).getValue() || "{}") : {};
+    const aid = hit ? String(sh.getRange(hit.getRow(), 2).getValue() || "") : String(b.aid || "").slice(0, 40);
+    const card = b.replace ? mergeCard_({}, b.card || {}) : mergeCard_(old, b.card || {});
+    const row = [bk, aid || String(b.aid || ""), card.stamps.length, card.redeemed.length, new Date(), JSON.stringify(card)];
+    if (hit) sh.getRange(hit.getRow(), 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    return { ok: true, bk: bk, aid: row[1], card: card };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  } finally { lock.releaseLock(); }
+}
+// 2台のスマホのカードを合わせる：同じ時刻のスタンプは1つにまとめ、注文が書いてあるほうを残す
+function mergeCard_(a, b) {
+  const st = {};
+  [].concat(a.stamps || [], b.stamps || []).forEach(x => { if (!x || !x.t) return; const k = Math.round(Number(x.t) / 1000);
+    if (!st[k] || (x.order && !st[k].order) || (x.order && st[k].order && b.stamps && b.stamps.indexOf(x) >= 0)) st[k] = x; });
+  const rd = {};
+  [].concat(a.redeemed || [], b.redeemed || []).forEach(x => { if (x && x.t) rd[Math.round(Number(x.t) / 1000)] = x; });
+  const stamps = Object.keys(st).sort((x, y) => x - y).map(k => st[k]).slice(-500);
+  const redeemed = Object.keys(rd).sort((x, y) => x - y).map(k => rd[k]).slice(0, Math.floor(stamps.length / 10) + 5);
+  return { stamps: stamps, redeemed: redeemed, profile: b.profile || a.profile || null };
+}
