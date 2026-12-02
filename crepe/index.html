@@ -92,7 +92,7 @@ a{color:var(--berry)}
   <section class="panel" id="card"></section>
   <section class="panel" id="howto">
     <h2>スタンプのため方</h2>
-    <p class="muted">お会計のときに、お店の画面に出ているQRをスマホのカメラで読んでください。1回のご来店につき1個スタンプが押されます。<br>登録やログインはいりません。記録はこのスマホのブラウザに残ります（ブラウザの履歴やデータを消すとカードも消えます）。</p>
+    <p class="muted">お会計のときに、お店のQRをスマホのカメラで読んでください。1回のご来店につき1個スタンプが押されます。<br>登録やログインはいりません。記録はこのスマホのブラウザに残ります（ブラウザの履歴やデータを消すとカードも消えます）。</p>
   </section>
   <section class="panel" id="favs" hidden></section>
   <section class="panel" id="history" hidden></section>
@@ -179,8 +179,9 @@ function handleScan(){
   const q=new URLSearchParams(location.search);if(!q.has("k"))return null;
   const loc=q.get("l")||"",day=q.get("d")||"",spot=q.get("p")||"",k=q.get("k"),oq=q.get("o")||"",cq=(q.get("c")||"").replace(/\D/g,"").slice(0,4);
   history.replaceState(null,"",location.pathname);
-  if(!C.locations.some(l=>l.id===loc)||qrSig(loc,day,spot+(oq||cq?"|"+oq+"|"+cq:""))!==k)return {err:"このQRは読み取れませんでした。お店の画面に出ているQRをもう一度読んでください。"};
-  if(day!==ymd())return {err:"このQRは別の日のものです。お店の画面に出ている今日のQRを読んでください。"};
+  if(!C.locations.some(l=>l.id===loc)||qrSig(loc,day,spot+(oq||cq?"|"+oq+"|"+cq:""))!==k)return {err:"このQRは読み取れませんでした。お店のQRをもう一度読んでください。"};
+  // 印刷して貼るQRは d=always（日付なし）。スタッフ画面の日替わりQRはその日だけ
+  if(day!=="always"&&day!==ymd())return {err:"このQRは別の日のものです。お店のQRをもう一度読んでください。"};
   // 1来店1個。同じQRをその場で読み直しても増えないよう、前のスタンプから少し時間をあける
   const gap=(C.minGapHours??3)*3600e3,last=S.stamps.filter(x=>!x.manual).pop();
   if(last&&Date.now()-last.t<gap)return {info:"このご来店のスタンプはもう押してあります。また来てくださいね。"};
