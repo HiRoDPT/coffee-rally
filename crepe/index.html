@@ -286,7 +286,7 @@ function openLight(v,s){
     <div class="q">今日のご注文は？<span>任意</span></div>
     ${last?`<p class="muted" style="margin:-4px 0 8px">前回と同じものに印をつけています。ちがうときはタップで変えてください。</p>`:""}
     ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,pre,99)}`).join("")}
-    <button class="btn" id="l-save">この注文で記録</button><button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
+    <button class="btn" id="l-save">これにしました</button><button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
   const root=$("#sheet");wireChips(root);
   $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length){closeSheet();return afterOrder(true)}
     const same=!!last&&items.length===pre.length&&items.every(x=>pre.includes(x));
