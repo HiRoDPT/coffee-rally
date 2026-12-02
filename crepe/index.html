@@ -21,6 +21,7 @@ h1{font-size:22px;margin:22px 0 2px;text-align:center;letter-spacing:.04em}
 .sign b em{font-style:normal;color:#ffd23f}.sign svg{width:30px;height:30px;margin-left:2px}
 .motto{text-align:center;font-size:12px;color:var(--sub);margin:10px 0 0}
 .tag{text-align:center;color:var(--berry-dark);font:14px "Dela Gothic One",sans-serif;letter-spacing:.12em;margin:8px 0 16px}
+body.gate #reward,body.gate #howto,body.gate #favs,body.gate #history,body.gate #keep,body.gate #about{display:none!important}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 2px 0 var(--line)}
 .panel h2{font-size:16px;margin:0 0 10px}
 .muted{color:var(--sub);font-size:13px;line-height:1.6}
@@ -117,7 +118,7 @@ const locName=id=>(C.locations.find(l=>l.id===id)||{name:id}).name;
 const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()}`};
 const fmtFull=t=>{const d=new Date(t);return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`};
 
-/* ---------- お店への匿名の記録（同意した人だけ） ---------- */
+/* ---------- お店への匿名の記録（カードを使う人全員。はじめに了承してもらう） ---------- */
 const ROUTE=(()=>{const q=new URLSearchParams(location.search);if(q.has("k"))return "お店のQR";const r=document.referrer+navigator.userAgent;
   if(/instagram/i.test(r))return "Instagram";if(/line\.me|Line\//i.test(r))return "LINE";if(/(t\.co|twitter|x\.com)/i.test(r))return "X";return "直接"})();
 const DEVICE=/iPhone|iPad|iPod/i.test(navigator.userAgent)?"iPhone":/Android/i.test(navigator.userAgent)?"Android":"その他";
@@ -180,12 +181,15 @@ function render(popIdx){
   $("#foot").innerHTML=`${C.motto?`<p class="motto">${esc(C.motto)}</p>`:""}${esc(C.shop)}`;
 }
 function renderConsent(){
-  if(S.consent!==null||!C.trackUrl){$("#consent").innerHTML="";return}
-  $("#consent").innerHTML=`<section class="panel"><h2>お店にご協力いただけますか？</h2>
-    <p class="muted">来店の日と場所、教えていただいたご注文・選んだ決め手・年代などを、<b>お名前や連絡先なしの匿名</b>でお店に送り、メニューづくりやサービスの見直しに使います。送らなくてもスタンプカードはそのまま使えます。あとから下の「データについて」で変えられます。</p>
-    <div class="switch"><button class="chip" id="c-yes" aria-pressed="true">協力する</button><button class="chip" id="c-no">送らずに使う</button></div></section>`;
-  $("#c-yes").onclick=()=>setConsent(true);$("#c-no").onclick=()=>setConsent(false);
+  // カードを使う人は全員、匿名で来店の記録をお店に送る（名前・連絡先は取らない）。はじめに一度だけ了承してもらう
+  const need=!!C.trackUrl&&S.consent!==true;document.body.classList.toggle("gate",need);
+  if(!need){$("#consent").innerHTML="";return}
+  $("#consent").innerHTML=`<section class="panel"><h2>はじめにお読みください</h2>
+    <p class="muted">このスタンプカードは、来店の日と場所、ご注文・決め手・年代などを<b>お名前や連絡先なしの匿名</b>でお店に送り、メニューづくりやサービスの見直しに使います。位置情報は送りません。カードをやめるときは、下の「データについて」の「カードを消す」で記録を集計から外せます。</p>
+    <button class="btn" id="c-yes">了承してはじめる</button></section>`;
+  $("#c-yes").onclick=()=>{setConsent(true);if(pendingOrder){const v=pendingOrder;pendingOrder=0;setTimeout(()=>openOrder(v,true),300)}};
 }
+let pendingOrder=0;
 function setConsent(v){const was=S.consent;S.consent=v;save();if(v&&was!==true){track("consent",{what:"協力する"});S.stamps.forEach((s,i)=>{track("stamp",{v:i+1,loc:locName(s.loc),spot:s.spot||"",at:s.t});if(s.order)track("order",orderExtra(i+1))});openDay()}else if(!v){lsSet(QKEY,[])}render()}
 function renderFavs(){
   const n={};S.stamps.forEach(s=>(s.order?.items||[]).forEach(x=>n[x]=(n[x]||0)+1));
@@ -205,14 +209,12 @@ function renderHistory(){
 function renderAbout(){
   const p=S.profile;
   $("#about").innerHTML=`<h2>データについて</h2>
-    <p class="muted">${!C.trackUrl?"このカードの記録はこのスマホの中だけにあり、どこにも送られていません。":S.consent?"匿名でお店に送っています（お名前・連絡先・位置情報は送りません）。":"お店には送っていません。"}</p>
-    ${C.trackUrl?`<div class="switch"><button class="chip" id="a-yes" aria-pressed="${S.consent===true}">協力する</button><button class="chip" id="a-no" aria-pressed="${S.consent===false}">送らない</button></div>`:""}
+    <p class="muted">${!C.trackUrl?"このカードの記録はこのスマホの中だけにあり、どこにも送られていません。":"来店の記録を匿名でお店に送っています（お名前・連絡先・位置情報は送りません）。やめるときは「カードを消す」を押してください。"}</p>
     <p class="muted" style="margin-top:10px">あなたのこと：${p?esc([p.age,p.gender,p.pref,p.city].filter(Boolean).join("・"))||"未回答":"未回答"}</p>
     <button class="btn sub small" id="a-prof">${p?"変える":"答える"}</button>
     <button class="btn sub small" id="a-del" style="margin-left:6px">カードを消す</button>
     <p style="margin:14px 0 0;text-align:right"><a href="#" id="a-staff" style="font-size:12px;color:var(--sub)">スタッフ用：スタンプを直す</a></p>`;
   $("#a-staff").onclick=e=>{e.preventDefault();askPin("スタッフの方へ","スタンプを直すには、スタッフ番号（4桁）を入れてください。",openFix)};
-  if(C.trackUrl){$("#a-yes").onclick=()=>setConsent(true);$("#a-no").onclick=()=>setConsent(false)}
   $("#a-prof").onclick=openProfile;
   $("#a-del").onclick=()=>{if(confirm("このスマホのスタンプと記録をすべて消します。お店に送った記録も集計から外します。元に戻せません。よろしいですか？")){track("delete",{});flush();const bk=S.bk;localStorage.removeItem(KEY);localStorage.removeItem(AKEY);S=load();if(bk)cardCall({action:"unlink",bk}).catch(()=>{});render()}};
 }
@@ -431,7 +433,7 @@ const r=handleScan();
 render(r&&r.stamped);
 if(r&&r.err)note("err",r.err);else if(r&&r.info)note("ok",r.info);
 openDay();
-if(r&&r.stamped)setTimeout(()=>openOrder(r.stamped,true),700);
+if(r&&r.stamped){if(C.trackUrl&&S.consent!==true)pendingOrder=r.stamped;else setTimeout(()=>openOrder(r.stamped,true),700)}
 flush();
 if(S.bk&&!DRIVE_MODE)syncNow();
 if(DRIVE_MODE&&S.drive){dPending=true;renderKeep();loadGsi()}
