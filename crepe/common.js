@@ -12,3 +12,27 @@ function stampUrl(loc,day,spot,order,code){const u=new URL("index.html",location
 function menuFlat(){return CARD.menu.flatMap(g=>g.items)}
 function decodeOrder(o){const flat=menuFlat(),out=[];String(o||"").split(".").filter(Boolean).forEach(p=>{const [i,n]=p.split("x");const name=flat[+i];if(name)out.push({name,n:Math.max(1,Math.min(99,+n||1))})});return out}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+
+/* ---------- スマホから変えられる設定（特典・メニューなど） ----------
+   スタッフ画面の「特典・メニューの設定」で変えた内容は、お店のシートの「設定」タブに保存され、
+   お客さんのページは開いたときにそれを読んで config.js の値に上書きします。
+   trackUrl が空（デモ）のときは、そのスマホの中だけに保存します。 */
+const CFG_KEY="crepe-card-cfg", CFG_FIELDS=["reward","goal","menu","reasons","staffPin","minGapHours"];
+function cfgClean(o){const c={};if(!o||typeof o!=="object")return c;
+  if(typeof o.reward==="string"&&o.reward.trim())c.reward=o.reward.trim().slice(0,40);
+  if(+o.goal>=2&&+o.goal<=30)c.goal=Math.round(+o.goal);
+  if(/^\d{4}$/.test(String(o.staffPin||"")))c.staffPin=String(o.staffPin);
+  if(o.minGapHours!==undefined&&o.minGapHours!==""&&+o.minGapHours>=0&&+o.minGapHours<=24)c.minGapHours=+o.minGapHours;
+  if(Array.isArray(o.reasons)){const r=o.reasons.map(x=>String(x).trim().slice(0,30)).filter(Boolean).slice(0,20);if(r.length)c.reasons=r}
+  if(Array.isArray(o.menu)){const m=o.menu.map(g=>({group:String(g&&g.group||"").trim().slice(0,20)||"メニュー",items:(g&&Array.isArray(g.items)?g.items:[]).map(x=>String(x).trim().slice(0,30)).filter(Boolean).slice(0,40)})).filter(g=>g.items.length).slice(0,10);if(m.length)c.menu=m}
+  return c}
+function cfgApply(o){const c=cfgClean(o);CFG_FIELDS.forEach(k=>{if(c[k]!==undefined)CARD[k]=c[k]});return c}
+function cfgCached(){try{return JSON.parse(localStorage.getItem(CFG_KEY)||"null")}catch(e){return null}}
+function cfgStore(o){try{localStorage.setItem(CFG_KEY,JSON.stringify(cfgClean(o)))}catch(e){}}
+// お店のシートから最新の設定を読む。変わっていれば true
+async function cfgLoad(ms){if(!CARD.trackUrl)return false;
+  try{const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||4000);
+    const r=await fetch(CARD.trackUrl+(CARD.trackUrl.includes("?")?"&":"?")+"cfg=1&_="+Date.now(),{signal:ctl.signal});clearTimeout(t);
+    const j=await r.json();if(!j||!j.ok||!j.cfg)return false;
+    const before=JSON.stringify(cfgCached()||{}),c=cfgClean(j.cfg);cfgStore(c);cfgApply(c);return JSON.stringify(c)!==before}catch(e){return false}}
+cfgApply(cfgCached());
