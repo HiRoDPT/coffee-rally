@@ -33,6 +33,23 @@ body.show .setup{display:none}
 #code b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:40px;letter-spacing:.15em;color:var(--berry);display:block;line-height:1.2}
 body.has-order #code{display:block}
 #olist{font-size:15px;margin:10px 0 0}
+#cfg{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:16px;display:none;z-index:10;text-align:left}
+#cfg.open{display:block}#cfg .in{max-width:560px;margin:0 auto}
+#cfg h2{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:19px;color:var(--berry);margin:6px 0 12px;text-align:center}
+#cfg .panel{text-align:left}#cfg label{margin-top:12px}#cfg label:first-child{margin-top:0}
+#cfg textarea{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);width:100%;min-height:120px;line-height:1.6}
+.step{display:flex;align-items:center;gap:10px}.step button{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);background:#fff;font:700 22px inherit;color:var(--ink)}
+.step b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:28px;min-width:2.2em;text-align:center}
+.warn{font-size:12px;color:#b4471f;line-height:1.6;margin:6px 0 0}
+.mg{border:1px dashed var(--line);border-radius:12px;padding:10px;margin-top:10px;background:#fff}
+.mg .row{display:flex;gap:8px;align-items:center;margin-bottom:6px}.mg .row input{flex:1}
+.mg .del{border:0;background:none;color:var(--sub);font:13px inherit;text-decoration:underline;white-space:nowrap}
+.mg textarea{min-height:110px}
+.save{display:block;width:100%;margin-top:14px;padding:14px;border-radius:999px;border:0;background:var(--berry);color:#fff;font:700 17px inherit;font-family:"Dela Gothic One",sans-serif}
+.cancel{display:block;margin:10px auto 0;border:0;background:none;color:var(--sub);font:14px inherit;text-decoration:underline}
+#cfg-msg{min-height:1.4em;text-align:center;font-size:14px;margin:8px 0 0;color:#b4471f}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:20;max-width:90vw}
+#cfg-open{margin-bottom:24px}
 </style>
 </head>
 <body>
@@ -61,7 +78,35 @@ body.has-order #code{display:block}
     <button class="btn" id="full">お客さん向けに大きく表示</button>
   </div>
   <p class="sub setup">このQRは今日だけ使えます。日付が変わると自動で新しいQRになります（画面は開いたままで大丈夫です）。<br>特典を使うときは、お客さんの画面に4桁のスタッフ番号を入れてください。</p>
+  <button class="btn setup" id="cfg-open">⚙ 特典・メニューの設定</button>
 </main>
+<div id="cfg"><div class="in">
+  <h2>特典・メニューの設定</h2>
+  <div class="panel">
+    <label for="c-reward">特典の中身</label><input id="c-reward" maxlength="40" placeholder="例：クレープ1個無料">
+    <label>何個で特典</label>
+    <div class="step"><button type="button" id="g-dn">−</button><b id="c-goal">10</b><span>個</span><button type="button" id="g-up">＋</button></div>
+    <p class="warn" id="g-warn" hidden>今カードを持っているお客さんにも、すぐこの個数で数え直されます（例：10個→8個にすると、8個たまっている人は特典がつきます）。</p>
+    <label for="c-pin">スタッフ番号（4桁）</label><input id="c-pin" inputmode="numeric" maxlength="4" pattern="\d{4}">
+    <label for="c-gap">同じスマホでまた押せるまで（時間）</label><input id="c-gap" type="number" inputmode="decimal" min="0" max="24" step="0.5">
+  </div>
+  <div class="panel">
+    <b>メニュー</b><p class="sub" style="margin:2px 0 0">1行に1つ書きます。お客さんの注文画面とスタッフ画面の「ご注文を押す」に出ます。</p>
+    <div id="c-menu"></div>
+    <button type="button" class="btn" id="m-add">＋ グループを足す</button>
+  </div>
+  <div class="panel">
+    <label for="c-reasons">選んだ決め手（お客さんが選ぶ。1行に1つ）</label><textarea id="c-reasons"></textarea>
+  </div>
+  <div class="panel" id="c-pinbox">
+    <label for="c-admin">設定を変える番号（6桁）</label><input id="c-admin" inputmode="numeric" maxlength="6" autocomplete="off">
+    <p class="sub" style="margin:6px 0 0">お店のスプレッドシートの「設定」タブにある番号です。</p>
+  </div>
+  <p id="cfg-msg"></p>
+  <button class="save" id="c-save">保存する</button>
+  <button class="cancel" id="c-cancel">やめる</button>
+</div></div>
+<div id="toast"></div>
 <script src="../qrcode.min.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
@@ -96,6 +141,45 @@ $("#clear").onclick=()=>{order={};code="";draw()};
 $("#full").onclick=()=>{document.body.classList.toggle("show");$("#full").textContent=document.body.classList.contains("show")?"設定にもどる":"お客さん向けに大きく表示"};
 setInterval(()=>{if(ymd()!==shown)draw()},30000);
 draw();
+cfgLoad().then(ch=>{if(ch){order={};code="";draw()}});
+
+/* ---------- 特典・メニューの設定 ---------- */
+let goalV=C.goal;
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",4000)}
+function mgHtml(g){return `<div class="mg"><div class="row"><input class="m-name" maxlength="20" placeholder="グループ名（例：スイーツ）" value="${esc(g.group)}"><button type="button" class="del">消す</button></div><textarea class="m-items" placeholder="1行に1つ">${esc(g.items.join("\n"))}</textarea></div>`}
+function wireMg(){document.querySelectorAll("#c-menu .del").forEach(b=>b.onclick=()=>{if(document.querySelectorAll("#c-menu .mg").length<2)return toast("メニューのグループは1つ以上いります");b.closest(".mg").remove()})}
+function openCfg(){
+  goalV=C.goal;$("#c-reward").value=C.reward;$("#c-goal").textContent=goalV;$("#g-warn").hidden=true;
+  $("#c-pin").value=C.staffPin;$("#c-gap").value=C.minGapHours??1;$("#c-reasons").value=C.reasons.join("\n");
+  $("#c-menu").innerHTML=C.menu.map(mgHtml).join("");wireMg();
+  $("#c-pinbox").hidden=!C.trackUrl;$("#cfg-msg").textContent="";$("#cfg").classList.add("open");window.scrollTo(0,0);$("#cfg").scrollTop=0;
+}
+const stepGoal=d=>{goalV=Math.max(2,Math.min(30,goalV+d));$("#c-goal").textContent=goalV;$("#g-warn").hidden=goalV===C.goal};
+$("#g-dn").onclick=()=>stepGoal(-1);$("#g-up").onclick=()=>stepGoal(1);
+$("#m-add").onclick=()=>{$("#c-menu").insertAdjacentHTML("beforeend",mgHtml({group:"",items:[]}));wireMg()};
+$("#cfg-open").onclick=openCfg;$("#c-cancel").onclick=()=>$("#cfg").classList.remove("open");
+const lines=t=>t.split(/\n/).map(x=>x.trim()).filter(Boolean);
+$("#c-save").onclick=async()=>{
+  const msg=t=>$("#cfg-msg").textContent=t;
+  const cfg={reward:$("#c-reward").value.trim(),goal:goalV,staffPin:$("#c-pin").value.trim(),minGapHours:$("#c-gap").value===""?1:+$("#c-gap").value,
+    reasons:lines($("#c-reasons").value),menu:[...document.querySelectorAll("#c-menu .mg")].map(m=>({group:m.querySelector(".m-name").value.trim()||"メニュー",items:lines(m.querySelector(".m-items").value)})).filter(g=>g.items.length)};
+  if(!cfg.reward)return msg("特典の中身を書いてください");
+  if(!/^\d{4}$/.test(cfg.staffPin))return msg("スタッフ番号は4桁の数字にしてください");
+  if(!(cfg.minGapHours>=0&&cfg.minGapHours<=24))return msg("また押せるまでの時間は0〜24にしてください");
+  if(!cfg.menu.length)return msg("メニューを1つ以上書いてください");
+  if(!cfg.reasons.length)return msg("決め手を1つ以上書いてください");
+  let saved=cfgClean(cfg);
+  if(C.trackUrl){
+    const pin=$("#c-admin").value.trim();if(!/^\d{6}$/.test(pin))return msg("設定を変える番号（6桁）を入れてください");
+    msg("保存しています…");$("#c-save").disabled=true;
+    try{const r=await fetch(C.trackUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"config",pin,cfg})});const j=await r.json();
+      if(!j.ok){$("#c-save").disabled=false;return msg(j.error||"保存できませんでした")}saved=cfgClean(j.cfg)}
+    catch(e){$("#c-save").disabled=false;return msg("通信できませんでした。電波のよいところでもう一度どうぞ")}
+    $("#c-save").disabled=false;
+  }
+  cfgStore(saved);cfgApply(saved);order={};code="";draw();$("#cfg").classList.remove("open");
+  toast(C.trackUrl?"保存しました。お客さんのカードには、次に開いたときから反映されます。":"保存しました（デモのため、このスマホの中だけに反映されます）");
+};
 </script>
 </body>
 </html>

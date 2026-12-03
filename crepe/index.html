@@ -487,14 +487,21 @@ function renderKeepDrive(){
 
 /* ---------- はじめ ---------- */
 function openDay(){if(S.consent!==true)return;const d=ymd(),seen=lsGet("crepe-card-open","");if(seen!==d){lsSet("crepe-card-open",d);track("open",{})}}
-const r=handleScan();
-render(r&&r.stamped);
-if(r&&r.err)note("err",r.err);else if(r&&r.info)note("ok",r.info);
-openDay();
-if(r&&r.stamped){if(C.trackUrl&&S.consent!==true)pendingOrder=r.stamped;else setTimeout(()=>openOrder(r.stamped,true),700)}
-flush();
-if(S.bk&&!DRIVE_MODE)syncNow();
-if(DRIVE_MODE&&S.drive){dPending=true;renderKeep();loadGsi()}
+async function boot(){
+  // お店がスマホから変えた特典・メニューを読む。ご注文入りのQRはメニューの番号を使うので、読み終えてから受け付ける
+  const hasOrder=new URLSearchParams(location.search).has("o");
+  if(hasOrder)await cfgLoad(3500);
+  const r=handleScan();
+  render(r&&r.stamped);
+  if(r&&r.err)note("err",r.err);else if(r&&r.info)note("ok",r.info);
+  openDay();
+  if(r&&r.stamped){if(C.trackUrl&&S.consent!==true)pendingOrder=r.stamped;else setTimeout(()=>openOrder(r.stamped,true),700)}
+  flush();
+  if(S.bk&&!DRIVE_MODE)syncNow();
+  if(DRIVE_MODE&&S.drive){dPending=true;renderKeep();loadGsi()}
+  if(!hasOrder&&await cfgLoad())render();
+}
+boot();
 </script>
 </body>
 </html>

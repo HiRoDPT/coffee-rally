@@ -10,16 +10,26 @@
  * カード控え タブ：Googleログインした人のカードの控え。控え番号はGoogleのIDを合言葉で別の記号に変えたもので、
  *   名前・メールアドレスは受け取ってもその場で捨て、どこにも保存しません。
  * 記録 タブは届いたままの記録（追記のみ）。来店一覧・集計 は記録から10分ごとに作り直します。
+ * 設定 タブ：特典・何個で特典・メニュー・決め手・スタッフ番号など、スマホから変えられる設定。
+ *   スタッフ画面の「特典・メニューの設定」から、この表の「設定を変える番号」を入れて保存します。
+ *   スプレッドシートのアプリでこの表を直接書き換えてもOK（メニューと決め手は「、」区切り）。
+ *   空の項目は config.js の値のままになります。
  */
 const TZ = "Asia/Tokyo";
 const GOOGLE_CLIENT_ID = "";   // 例: 1234567890-xxxx.apps.googleusercontent.com
 const CARDS = "カード控え", CARDS_HEAD = ["控え番号", "匿名ID", "スタンプ数", "特典を使った数", "更新日時", "カード"];
-const LOG = "記録", VISITS = "来店一覧", SUM = "集計";
+const LOG = "記録", VISITS = "来店一覧", SUM = "集計", CFG = "設定";
 const LOG_HEAD = ["受信日時","日時","匿名ID","種類","何回目","場所","出店場所","注文","決め手","誰と","シーン","年代","性別","都道府県","市区町村","経路","端末","特典何回目","好き度","感想","いつもの","照合番号","注文の入力"];
 
+// お客さん・スタッフのページが開いたときに、いまの設定を読みにくる（?cfg=1）
+function doGet(e) {
+  if (e && e.parameter && e.parameter.cfg) return json_({ ok: true, cfg: readCfg_() });
+  return ContentService.createTextOutput("ok");
+}
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents || "{}");
+    if (body.action === "config") return json_(saveCfg_(body));
     if (body.action) return json_(handleCard_(body));
     const evs = (body.events || []).slice(0, 300);
     const sh = logSheet_();
@@ -39,7 +49,7 @@ function logSheet_() {
 }
 
 function setup() {
-  logSheet_(); cardSheet_(); cardSecret_();
+  logSheet_(); cardSheet_(); cardSecret_(); cfgSheet_();
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === "refreshAll").forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger("refreshAll").timeBased().everyMinutes(10).create();
   refreshAll();
@@ -192,4 +202,75 @@ function mergeCard_(a, b) {
   const stamps = Object.keys(st).sort((x, y) => x - y).map(k => st[k]).slice(-500);
   const redeemed = Object.keys(rd).sort((x, y) => x - y).map(k => rd[k]).slice(0, Math.floor(stamps.length / 10) + 5);
   return { stamps: stamps, redeemed: redeemed, profile: b.profile || a.profile || null };
+}
+
+/* ---------- 設定（スマホから変える特典・メニューなど） ---------- */
+const CFG_ROWS = [["reward", "特典の中身", "例：クレープ1個無料"], ["goal", "何個で特典", "2〜30"], ["staffPin", "スタッフ番号（4桁）", "特典を使用済みにするときの番号"],
+  ["minGapHours", "同じスマホの間隔（時間）", "前のスタンプからこの時間がたてばまた押せる"], ["reasons", "決め手", "「、」区切り"]];
+const CFG_PIN = "設定を変える番号", MENU_P = "メニュー：";
+function cfgSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(CFG);
+  if (!sh) {
+    sh = ss.insertSheet(CFG);
+    const rows = [["項目", "値", "説明"]].concat(CFG_ROWS.map(r => [r[1], "", r[2]]));
+    rows.push([CFG_PIN, String(Math.floor(100000 + Math.random() * 900000)), "スタッフ画面で設定を保存するときに入れる6桁。お客さんには見えません"]);
+    sh.getRange(1, 1, rows.length, 3).setValues(rows); sh.setFrozenRows(1);
+    sh.getRange("B:B").setNumberFormat("@");
+  }
+  return sh;
+}
+function splitList_(v) { return String(v || "").split(/[、,，\n]/).map(x => x.trim()).filter(String); }
+function readCfg_(withPin) {
+  const cache = CacheService.getScriptCache(), hit = !withPin && cache.get("cfg");
+  if (hit) return JSON.parse(hit);
+  const vals = cfgSheet_().getDataRange().getValues(), cfg = {}, menu = [];
+  let pin = "";
+  vals.slice(1).forEach(r => {
+    const k = String(r[0] || "").trim(), v = r[1];
+    if (k === CFG_PIN) { pin = String(v || "").trim(); return; }
+    if (k.indexOf(MENU_P) === 0) { const items = splitList_(v); if (items.length) menu.push({ group: k.slice(MENU_P.length) || "メニュー", items: items }); return; }
+    const def = CFG_ROWS.filter(x => x[1] === k)[0];
+    if (!def || v === "" || v == null) return;
+    if (def[0] === "reasons") { const l = splitList_(v); if (l.length) cfg.reasons = l; }
+    else if (def[0] === "goal" || def[0] === "minGapHours") cfg[def[0]] = Number(v);
+    else cfg[def[0]] = String(v).trim();
+  });
+  if (menu.length) cfg.menu = menu;
+  if (withPin) return { cfg: cfg, pin: pin };
+  cache.put("cfg", JSON.stringify(cfg), 60);
+  return cfg;
+}
+function saveCfg_(b) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const cache = CacheService.getScriptCache(), fails = Number(cache.get("cfgfail") || 0);
+    if (fails >= 5) return { ok: false, error: "番号のまちがいが続いたので、10分ほど待ってからもう一度どうぞ" };
+    const cur = readCfg_(true);
+    if (!cur.pin || String(b.pin || "") !== cur.pin) { cache.put("cfgfail", String(fails + 1), 600); return { ok: false, error: "設定を変える番号がちがいます" }; }
+    cache.remove("cfgfail");
+    const c = b.cfg || {}, rows = [["項目", "値", "説明"]];
+    const txt = v => String(v == null ? "" : v).slice(0, 2000).replace(/^[=+\-@]/, "'$&");
+    CFG_ROWS.forEach(r => {
+      let v = c[r[0]];
+      if (r[0] === "reasons") v = (Array.isArray(v) ? v : []).map(x => String(x).trim()).filter(String).slice(0, 20).join("、");
+      else if (r[0] === "goal") v = (Number(v) >= 2 && Number(v) <= 30) ? Math.round(Number(v)) : "";
+      else if (r[0] === "minGapHours") v = (v !== "" && v != null && Number(v) >= 0 && Number(v) <= 24) ? Number(v) : "";
+      else if (r[0] === "staffPin") v = /^\d{4}$/.test(String(v || "")) ? String(v) : "";
+      rows.push([r[1], typeof v === "number" ? v : txt(v), r[2]]);
+    });
+    (Array.isArray(c.menu) ? c.menu : []).slice(0, 10).forEach(g => {
+      const items = (g && Array.isArray(g.items) ? g.items : []).map(x => String(x).trim()).filter(String).slice(0, 40);
+      if (items.length) rows.push([MENU_P + txt(String(g.group || "メニュー").trim().slice(0, 20)), txt(items.join("、")), ""]);
+    });
+    rows.push([CFG_PIN, cur.pin, "スタッフ画面で設定を保存するときに入れる6桁。お客さんには見えません"]);
+    const sh = cfgSheet_();
+    sh.clearContents();
+    sh.getRange(1, 1, rows.length, 3).setValues(rows);
+    sh.getRange(sh.getLastRow() + 2, 1, 1, 2).setValues([["最後に変えた日時", Utilities.formatDate(new Date(), TZ, "yyyy/MM/dd HH:mm")]]);
+    cache.remove("cfg");
+    return { ok: true, cfg: readCfg_() };
+  } catch (err) {
+    return { ok: false, error: String(err && err.message || err) };
+  } finally { lock.releaseLock(); }
 }
