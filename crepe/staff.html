@@ -50,6 +50,9 @@ body.has-order #code{display:block}
 #cfg-msg{min-height:1.4em;text-align:center;font-size:14px;margin:8px 0 0;color:#b4471f}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;display:none;z-index:20;max-width:90vw}
 #cfg-open{margin-bottom:24px}
+.m-photos{margin-top:8px}.pr{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px dotted var(--line)}
+.pr .th{width:52px;height:52px;border-radius:10px;object-fit:cover;background:#fdf3df;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;color:var(--sub)}
+.pr span{flex:1;font-size:14px}.pr label{margin:0;flex:none}.pr .btn{margin:0;padding:7px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -91,7 +94,7 @@ body.has-order #code{display:block}
     <label for="c-gap">同じスマホでまた押せるまで（時間）</label><input id="c-gap" type="number" inputmode="decimal" min="0" max="24" step="0.5">
   </div>
   <div class="panel">
-    <b>メニュー</b><p class="sub" style="margin:2px 0 0">1行に1つ書きます。お客さんの注文画面とスタッフ画面の「ご注文を押す」に出ます。</p>
+    <b>メニュー</b><p class="sub" style="margin:2px 0 0">1行に1つ書きます。お客さんの注文画面とスタッフ画面の「ご注文を押す」に出ます。<br>📷 で写真を入れると、お客さんの注文画面とカードの「メニュー」に写真が出ます（写真はなくてもOK）。</p>
     <div id="c-menu"></div>
     <button type="button" class="btn" id="m-add">＋ グループを足す</button>
   </div>
@@ -146,12 +149,24 @@ cfgLoad().then(ch=>{if(ch){order={};code="";draw()}});
 /* ---------- 特典・メニューの設定 ---------- */
 let goalV=C.goal;
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",4000)}
-function mgHtml(g){return `<div class="mg"><div class="row"><input class="m-name" maxlength="20" placeholder="グループ名（例：スイーツ）" value="${esc(g.group)}"><button type="button" class="del">消す</button></div><textarea class="m-items" placeholder="1行に1つ">${esc(g.items.join("\n"))}</textarea></div>`}
-function wireMg(){document.querySelectorAll("#c-menu .del").forEach(b=>b.onclick=()=>{if(document.querySelectorAll("#c-menu .mg").length<2)return toast("メニューのグループは1つ以上いります");b.closest(".mg").remove()})}
+function mgHtml(g){return `<div class="mg"><div class="row"><input class="m-name" maxlength="20" placeholder="グループ名（例：スイーツ）" value="${esc(g.group)}"><button type="button" class="del">消す</button></div><textarea class="m-items" placeholder="1行に1つ">${esc(g.items.join("\n"))}</textarea><div class="m-photos"></div></div>`}
+let photos={};
+function drawPhotos(mg){const items=lines(mg.querySelector(".m-items").value);
+  mg.querySelector(".m-photos").innerHTML=items.map(x=>{const u=photos[x];return `<div class="pr">${u?`<img class="th" src="${esc(u)}" alt="">`:`<span class="th">📷</span>`}<span>${esc(x)}</span>
+    <label class="btn">${u?"写真を変える":"写真を入れる"}<input type="file" accept="image/*" hidden data-n="${esc(x)}"></label>${u?`<button type="button" class="del" data-x="${esc(x)}">外す</button>`:""}</div>`}).join("");
+  mg.querySelectorAll("input[type=file]").forEach(f=>f.onchange=async()=>{const file=f.files[0];if(!file)return;
+    try{photos[f.dataset.n]=await shrink(file);drawPhotos(mg)}catch(e){toast("この写真は読み込めませんでした")}});
+  mg.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{delete photos[b.dataset.x];drawPhotos(mg)})}
+// 写真を小さくする（長い辺 640px の JPEG）。お客さんのスマホでもすぐ出るように
+function shrink(file){return new Promise((ok,ng)=>{const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+    cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(url);ok(cv.toDataURL("image/jpeg",0.78))};im.onerror=ng;im.src=url})}
+function wireMg(){document.querySelectorAll("#c-menu .mg").forEach(mg=>{drawPhotos(mg);const ta=mg.querySelector(".m-items");ta.oninput=()=>{clearTimeout(ta.t);ta.t=setTimeout(()=>drawPhotos(mg),400)}});
+  document.querySelectorAll("#c-menu .row .del").forEach(b=>b.onclick=()=>{if(document.querySelectorAll("#c-menu .mg").length<2)return toast("メニューのグループは1つ以上いります");b.closest(".mg").remove()})}
 function openCfg(){
   goalV=C.goal;$("#c-reward").value=C.reward;$("#c-goal").textContent=goalV;$("#g-warn").hidden=true;
   $("#c-pin").value=C.staffPin;$("#c-gap").value=C.minGapHours??1;$("#c-reasons").value=C.reasons.join("\n");
-  $("#c-menu").innerHTML=C.menu.map(mgHtml).join("");wireMg();
+  photos={...(C.photos||{})};$("#c-menu").innerHTML=C.menu.map(mgHtml).join("");wireMg();
   $("#c-pinbox").hidden=!C.trackUrl;$("#cfg-msg").textContent="";$("#cfg").classList.add("open");window.scrollTo(0,0);$("#cfg").scrollTop=0;
 }
 const stepGoal=d=>{goalV=Math.max(2,Math.min(30,goalV+d));$("#c-goal").textContent=goalV;$("#g-warn").hidden=goalV===C.goal};
@@ -163,6 +178,7 @@ $("#c-save").onclick=async()=>{
   const msg=t=>$("#cfg-msg").textContent=t;
   const cfg={reward:$("#c-reward").value.trim(),goal:goalV,staffPin:$("#c-pin").value.trim(),minGapHours:$("#c-gap").value===""?1:+$("#c-gap").value,
     reasons:lines($("#c-reasons").value),menu:[...document.querySelectorAll("#c-menu .mg")].map(m=>({group:m.querySelector(".m-name").value.trim()||"メニュー",items:lines(m.querySelector(".m-items").value)})).filter(g=>g.items.length)};
+  const names=cfg.menu.flatMap(g=>g.items);cfg.photos={};names.forEach(n=>{if(photos[n])cfg.photos[n]=photos[n]});
   if(!cfg.reward)return msg("特典の中身を書いてください");
   if(!/^\d{4}$/.test(cfg.staffPin))return msg("スタッフ番号は4桁の数字にしてください");
   if(!(cfg.minGapHours>=0&&cfg.minGapHours<=24))return msg("また押せるまでの時間は0〜24にしてください");
@@ -171,7 +187,7 @@ $("#c-save").onclick=async()=>{
   let saved=cfgClean(cfg);
   if(C.trackUrl){
     const pin=$("#c-admin").value.trim();if(!/^\d{6}$/.test(pin))return msg("設定を変える番号（6桁）を入れてください");
-    msg("保存しています…");$("#c-save").disabled=true;
+    msg(Object.values(cfg.photos).some(u=>u.startsWith("data:"))?"写真を送って保存しています…（少しかかります）":"保存しています…");$("#c-save").disabled=true;
     try{const r=await fetch(C.trackUrl,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify({action:"config",pin,cfg})});const j=await r.json();
       if(!j.ok){$("#c-save").disabled=false;return msg(j.error||"保存できませんでした")}saved=cfgClean(j.cfg)}
     catch(e){$("#c-save").disabled=false;return msg("通信できませんでした。電波のよいところでもう一度どうぞ")}
