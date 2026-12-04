@@ -34,7 +34,7 @@ body.show .setup{display:none}
 body.has-order #code{display:block}
 #olist{font-size:15px;margin:10px 0 0}
 #cfg{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:16px;display:none;z-index:10;text-align:left}
-#cfg.open{display:block}#cfg .in{max-width:560px;margin:0 auto}
+#cfg.open,#ho.open{display:block}#ho{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:16px;display:none;z-index:10;text-align:left}#ho .in{max-width:560px;margin:0 auto}#ho h2{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:19px;color:var(--berry);margin:6px 0 12px;text-align:center}#ho-msg{text-align:center;color:#b4471f;min-height:1.4em;margin:8px 0 0}#cfg .in{max-width:560px;margin:0 auto}
 #cfg h2{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:19px;color:var(--berry);margin:6px 0 12px;text-align:center}
 #cfg .panel{text-align:left}#cfg label{margin-top:12px}#cfg label:first-child{margin-top:0}
 #cfg textarea{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);width:100%;min-height:120px;line-height:1.6}
@@ -81,6 +81,7 @@ body.has-order #code{display:block}
     <button class="btn" id="full">お客さん向けに大きく表示</button>
   </div>
   <p class="sub setup">このQRは今日だけ使えます。日付が変わると自動で新しいQRになります（画面は開いたままで大丈夫です）。<br>特典を使うときは、お客さんの画面に4桁のスタッフ番号を入れてください。</p>
+  <button class="btn setup" id="ho-open">🔁 カードの引き継ぎ</button><br>
   <button class="btn setup" id="cfg-open">⚙ 特典・メニューの設定</button>
 </main>
 <div id="cfg"><div class="in">
@@ -108,6 +109,22 @@ body.has-order #code{display:block}
   <p id="cfg-msg"></p>
   <button class="save" id="c-save">保存する</button>
   <button class="cancel" id="c-cancel">やめる</button>
+</div></div>
+<div id="ho" class="ovl"><div class="in">
+  <h2>カードの引き継ぎ</h2>
+  <div class="panel">
+    <p class="sub" style="margin:0 0 8px">スマホを変えた・データが消えたお客さんに、カードに出ていた「引き継ぎ番号」（6文字）を聞いて入れてください。</p>
+    <label for="ho-code">引き継ぎ番号</label><input id="ho-code" maxlength="6" autocomplete="off" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:.2em;font-size:22px;text-align:center">
+    <button class="save" id="ho-find">探す</button>
+    <p id="ho-msg"></p>
+  </div>
+  <div class="panel" id="ho-hit" hidden style="text-align:center">
+    <div id="ho-sum"></div>
+    <div id="ho-qr" style="display:flex;justify-content:center;margin:12px auto;padding:10px;background:#fff;border-radius:12px;border:6px solid var(--berry);width:max-content"></div>
+    <b>お客さんの新しいスマホで、このQRを読んでもらってください</b>
+    <p class="sub">今日だけ使えるQRです。読むと前のカードのスタンプ・注文・特典がそのまま戻ります。</p>
+  </div>
+  <button class="cancel" id="ho-close">閉じる</button>
 </div></div>
 <div id="toast"></div>
 <script src="../qrcode.min.js"></script>
@@ -172,7 +189,17 @@ function openCfg(){
 const stepGoal=d=>{goalV=Math.max(2,Math.min(30,goalV+d));$("#c-goal").textContent=goalV;$("#g-warn").hidden=goalV===C.goal};
 $("#g-dn").onclick=()=>stepGoal(-1);$("#g-up").onclick=()=>stepGoal(1);
 $("#m-add").onclick=()=>{$("#c-menu").insertAdjacentHTML("beforeend",mgHtml({group:"",items:[]}));wireMg()};
-$("#cfg-open").onclick=openCfg;$("#c-cancel").onclick=()=>$("#cfg").classList.remove("open");
+$("#cfg-open").onclick=openCfg;
+/* ---------- カードの引き継ぎ ---------- */
+$("#ho-open").onclick=()=>{$("#ho-code").value="";$("#ho-msg").textContent="";$("#ho-hit").hidden=true;$("#ho").classList.add("open");window.scrollTo(0,0)};
+$("#ho-close").onclick=()=>$("#ho").classList.remove("open");
+$("#ho-find").onclick=async()=>{const code=$("#ho-code").value.toUpperCase().replace(/[^0-9A-Z]/g,""),m=t=>$("#ho-msg").textContent=t;$("#ho-hit").hidden=true;
+  if(code.length!==6)return m("引き継ぎ番号は6文字です");
+  if(!C.trackUrl)return m("お店のシートにつながっていないので、探せません");
+  m("探しています…");let j;try{j=await findCard(code)}catch(e){return m("通信できませんでした。もう一度どうぞ")}
+  if(!j.ok)return m(j.error||"見つかりませんでした");m("");
+  $("#ho-sum").innerHTML=`<div class="big" style="margin-top:0">${esc(code)}</div><p>来店 <b>${j.stamps.length}</b> 回・特典 ${j.redeemed.length} 回使用<br>${j.last?"最後の来店 "+esc(j.last):""}${j.profile?"<br>"+esc([j.profile.age,j.profile.gender,j.profile.city].filter(Boolean).join("・")):""}</p>`;
+  $("#ho-qr").innerHTML="";new QRCode($("#ho-qr"),{text:restoreUrl(code,ymd()),width:300,height:300,correctLevel:QRCode.CorrectLevel.M});$("#ho-hit").hidden=false};$("#c-cancel").onclick=()=>$("#cfg").classList.remove("open");
 const lines=t=>t.split(/\n/).map(x=>x.trim()).filter(Boolean);
 $("#c-save").onclick=async()=>{
   const msg=t=>$("#cfg-msg").textContent=t;

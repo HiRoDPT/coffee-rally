@@ -68,6 +68,7 @@ select,input[type=text]{font:inherit;font-size:15px;padding:9px 10px;border-radi
 .sheet{background:var(--card);width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
 .sheet h3{margin:0 0 4px;font-size:19px;text-align:center}
 #saved{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;background:#2f7a46;color:#fff;padding:12px 18px;border-radius:999px;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:60;transition:.25s;white-space:nowrap}
+#keep .ho{text-align:center;border:2px dashed var(--berry);border-radius:14px;padding:6px 10px;max-width:240px;margin:4px auto 0}#keep .ho small{display:block;font-size:12px;color:var(--sub)}#keep .ho b{font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:30px;letter-spacing:.12em;color:var(--berry)}
 #history .ok{font-size:11px;color:#2f7a46;margin-top:2px}
 #saved.show{opacity:1;transform:translate(-50%,0)}#saved b{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#fff;color:#2f7a46;text-align:center;margin-right:4px}
 .big-stamp{width:96px;height:96px;margin:6px auto 4px;border-radius:50%;background:var(--berry);border:3px solid var(--berry-dark);display:flex;align-items:center;justify-content:center;animation:pop .7s ease-out}
@@ -439,10 +440,12 @@ async function onGoogle(resp){
 }
 function renderKeep(){
   if(DRIVE_MODE)return renderKeepDrive();
-  const el=$("#keep"),g=!!(C.googleClientId&&C.trackUrl);
+  const el=$("#keep"),g=!!(C.googleClientId&&C.trackUrl),ho=!!C.trackUrl&&S.stamps.length>0;
   const a2hs=!STANDALONE&&!lsGet("crepe-card-a2hs-hide",0);
-  if(!g&&!a2hs){el.hidden=true;return}el.hidden=false;
+  if(!g&&!a2hs&&!ho){el.hidden=true;return}el.hidden=false;
   el.innerHTML=`<h2>カードをなくさないために</h2>
+    ${ho?`<div class="ho"><small>引き継ぎ番号</small><b>${esc(handoverCode(anonId()))}</b></div>
+      <p class="muted" style="margin:6px 0 ${g||a2hs?"14px":"0"}">スマホを変えたり、データが消えたりしたときは、この番号をスタッフに伝えてください。前のカードをそのまま戻せます。<b>スクショしておくと安心です。</b></p>`:""}
     ${g?(S.bk?`<p class="muted">✓ Googleアカウントで守られています。スマホのデータが消えても、機種を変えても、もう一度ログインすればカードが戻ります。</p>
         <button class="btn sub small" id="k-off">Google連携を外す</button>`
       :`<p class="muted">Googleでログインしておくと、スマホのデータが消えたり機種を変えたりしても、カードを戻せます。<b>お名前やメールアドレスはお店に保存しません。</b>前のスマホで連携していた方も、ログインするとカードが戻ります。</p>
@@ -515,10 +518,35 @@ function renderKeepDrive(){
     dToken=null;dFileId=null;S.drive=false;save(true);render();note("ok","ドライブへの保存をやめました。")};
 }
 
+/* ---------- カードの引き継ぎ（お店が出したQRを新しいスマホで読む） ---------- */
+async function restoreScan(){
+  const q=new URLSearchParams(location.search),code=(q.get("r")||"").toUpperCase(),day=q.get("d")||"",k=q.get("k")||"";
+  history.replaceState(null,"",location.pathname);
+  if(qrSig("restore",day,code)!==k||day!==ymd())return note("err","この引き継ぎQRは使えません。お店でもう一度出してもらってください。");
+  if(!C.trackUrl)return note("err","引き継ぎは、お店のシートにつながっているときだけ使えます。");
+  note("ok","前のカードを探しています…");
+  let j;try{j=await findCard(code)}catch(e){return note("err","通信できませんでした。電波のよいところでもう一度QRを読んでください。")}
+  if(!j||!j.ok)return note("err",(j&&j.error)||"前のカードが見つかりませんでした。");
+  if(j.id===anonId())return note("ok","このスマホのカードは、すでにその番号のカードです。");
+  const byName=n=>(C.locations.find(l=>l.name===n)||C.locations.find(l=>l.id===n)||C.locations[0]).id;
+  const old=j.stamps.map(s=>({t:s.t,loc:s.manual?C.locations[0].id:byName(s.loc),spot:s.spot||"",code:s.code||"",order:s.order||null,...(s.manual?{manual:true}:{})}));
+  const lastT=old.length?old[old.length-1].t:0, keep=S.stamps.filter(s=>s.t>lastT+1000);
+  note("","");
+  openSheet(`<h3>カードを引き継ぎます</h3><p class="muted" style="text-align:center">引き継ぎ番号 <b>${esc(code)}</b> のカード<br>来店 <b>${old.length}</b> 回・特典 ${j.redeemed.length} 回使用${j.last?`<br>最後の来店 ${esc(j.last)}`:""}</p>
+    ${keep.length?`<p class="muted" style="text-align:center">このスマホで押した ${keep.length} 個も、あとにつなげます。</p>`:""}
+    <button class="btn" id="rs-ok">このカードにする</button><button class="btn sub" id="rs-no">やめる</button>`);
+  $("#rs-no").onclick=closeSheet;
+  $("#rs-ok").onclick=()=>{lsSet(AKEY,j.id);S.stamps=old.concat(keep);S.redeemed=j.redeemed.slice(0,Math.floor(S.stamps.length/C.goal));
+    if(!S.profile&&j.profile){S.profile=j.profile;S.profileAsked=true}save();
+    keep.forEach(s=>{const v=S.stamps.indexOf(s)+1;track("stamp",{v,loc:locName(s.loc),spot:s.spot||"",at:s.t,code:s.code||""});if(s.order)track("order",orderExtra(v))});
+    track("restore",{n:old.length});closeSheet();render();saved(`カードを引き継ぎました（${S.stamps.length}個）`)};
+}
+
 /* ---------- はじめ ---------- */
 function openDay(){if(S.consent!==true)return;const d=ymd(),seen=lsGet("crepe-card-open","");if(seen!==d){lsSet("crepe-card-open",d);track("open",{})}}
 async function boot(){
   // お店がスマホから変えた特典・メニューを読む。ご注文入りのQRはメニューの番号を使うので、読み終えてから受け付ける
+  if(new URLSearchParams(location.search).has("r")){await restoreScan();render();flush();return}
   const hasOrder=new URLSearchParams(location.search).has("o");
   if(hasOrder)await cfgLoad(3500);
   const r=handleScan();
