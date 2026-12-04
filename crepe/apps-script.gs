@@ -24,6 +24,7 @@ const LOG_HEAD = ["受信日時","日時","匿名ID","種類","何回目","場�
 // お客さん・スタッフのページが開いたときに、いまの設定を読みにくる（?cfg=1）
 function doGet(e) {
   if (e && e.parameter && e.parameter.cfg) return json_({ ok: true, cfg: readCfg_() });
+  if (e && e.parameter && e.parameter.restore) return json_(restore_(e.parameter.restore));
   return ContentService.createTextOutput("ok");
 }
 function doPost(e) {
@@ -298,4 +299,42 @@ function photoFile_(name, type, b64) {
   const f = photoFolder_().createFile(Utilities.newBlob(bytes, "image/" + type, name + "." + (type === "jpeg" ? "jpg" : type)));
   f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   return "https://drive.google.com/thumbnail?id=" + f.getId() + "&sz=w800";
+}
+
+/* ---------- カードの引き継ぎ（引き継ぎ番号 = 匿名IDの最後の6文字） ----------
+   スマホをなくした・データが消えたお客さんのカードを、記録タブから作り直す。
+   スタッフ画面で番号を探し、お店が出したQRをお客さんの新しいスマホで読むと戻る。 */
+function restore_(code) {
+  // 見まちがえやすい文字（O と 0、I・L と 1）は同じものとして探す
+  const norm = x => String(x || "").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/[IL]/g, "1");
+  code = norm(code);
+  if (code.length !== 6) return { ok: false, error: "引き継ぎ番号は6文字です" };
+  const data = logSheet_().getDataRange().getValues().slice(1);
+  const H = {}; LOG_HEAD.forEach((h, i) => H[h] = i);
+  const rows = data.filter(r => norm(String(r[H["匿名ID"]]).slice(-6)) === code);
+  if (!rows.length) return { ok: false, error: "この番号の記録は見つかりませんでした" };
+  // 同じ6文字の人がまれに2人いたら、最後に来た人
+  const ids = {}; rows.forEach(r => { const id = String(r[H["匿名ID"]]); ids[id] = Math.max(ids[id] || 0, +new Date(r[H["日時"]])); });
+  const id = Object.keys(ids).sort((a, b) => ids[b] - ids[a])[0];
+  const mine = rows.filter(r => String(r[H["匿名ID"]]) === id).sort((a, b) => new Date(a[H["日時"]]) - new Date(b[H["日時"]]));
+  if (mine.some(r => r[H["種類"]] === "delete")) return { ok: false, error: "このカードは「カードを消す」で消されています" };
+  const stamps = [], redeemed = [], orders = {}, prof = {};
+  const list = v => String(v || "").split("／").map(x => x.trim()).filter(String);
+  mine.forEach(r => {
+    const type = r[H["種類"]], t = +new Date(r[H["日時"]]);
+    ["年代", "性別", "都道府県", "市区町村"].forEach((k, i) => { if (r[H[k]]) prof[["age", "gender", "pref", "city"][i]] = String(r[H[k]]); });
+    if (type === "stamp") stamps.push({ t: t, loc: String(r[H["場所"]]), spot: String(r[H["出店場所"]] || ""), code: String(r[H["照合番号"]] || "") });
+    else if (type === "fix") { const n = Number(r[H["何回目"]] || r[H["特典何回目"]] || 0); if (n > 0) for (let i = 0; i < n; i++) stamps.push({ t: t - (n - i) * 1000, loc: "", manual: true }); else if (n < 0) stamps.splice(stamps.length + n, -n); }
+    else if (type === "redeem") redeemed.push({ t: t });
+    else if (type === "order") {
+      const items = [], qty = {};
+      list(r[H["注文"]]).forEach(x => { const m = x.match(/^(.*)×(\d+)$/); if (m) { items.push(m[1]); qty[m[1]] = +m[2]; } else items.push(x); });
+      const ratings = {}; list(r[H["好き度"]]).forEach(x => { const m = x.match(/^(.*)[:：](\d)$/); if (m) ratings[m[1]] = +m[2]; });
+      orders[t] = { items: items, qty: qty, reasons: list(r[H["決め手"]]), with: String(r[H["誰と"]] || ""), scene: String(r[H["シーン"]] || ""), memo: String(r[H["感想"]] || ""), ratings: ratings, staff: r[H["注文の入力"]] === "お店", same: !!r[H["いつもの"]] };
+    }
+  });
+  // 注文はスタンプと同じ時刻（何回目の来店か）でつなぐ
+  stamps.forEach(s => { const k = Object.keys(orders).filter(x => Math.abs(x - s.t) < 2000)[0]; if (k) s.order = orders[k]; });
+  return { ok: true, id: id, code: code, stamps: stamps, redeemed: redeemed, profile: Object.keys(prof).length ? prof : null,
+    last: stamps.length ? Utilities.formatDate(new Date(stamps[stamps.length - 1].t), TZ, "yyyy/MM/dd HH:mm") : "" };
 }

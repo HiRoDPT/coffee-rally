@@ -40,3 +40,10 @@ async function cfgLoad(ms){if(!CARD.trackUrl)return false;
     const j=await r.json();if(!j||!j.ok||!j.cfg)return false;
     const before=JSON.stringify(cfgCached()||{}),c=cfgClean(j.cfg);cfgStore(c);cfgApply(c);return JSON.stringify(c)!==before}catch(e){return false}}
 cfgApply(cfgCached());
+
+/* ---------- カードの引き継ぎ ----------
+   引き継ぎ番号：お客さんの匿名IDの最後の6文字（大文字）。スタッフ画面で探して、その日だけ使えるQRを出す */
+function handoverCode(id){return String(id||"").slice(-6).toUpperCase()}
+function restoreUrl(code,day){const u=new URL("index.html",location.href);u.search="";u.hash="";
+  u.searchParams.set("r",code);u.searchParams.set("d",day);u.searchParams.set("k",qrSig("restore",day,code));return u.href}
+async function findCard(code){const r=await fetch(CARD.trackUrl+(CARD.trackUrl.includes("?")?"&":"?")+"restore="+encodeURIComponent(code)+"&_="+Date.now());return r.json()}
