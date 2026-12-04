@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Apps Script コード</title>
+<style>
+:root{--bg:#f4e6c9;--card:#fffaee;--ink:#3a2418;--sub:#85634a;--line:#e6cfa5;--berry:#e4572e}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Maru Gothic ProN",sans-serif;padding:16px}
+main{max-width:560px;margin:0 auto}
+h1{font-size:19px;color:var(--berry);text-align:center}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px;line-height:1.7;font-size:15px}
+button{display:block;width:100%;padding:16px;border:0;border-radius:999px;background:var(--berry);color:#fff;font-size:18px;font-weight:700}
+#msg{text-align:center;min-height:1.6em;margin:10px 0 0;font-weight:700;color:#2f7a46}
+textarea{width:100%;box-sizing:border-box;height:200px;font:12px monospace;border:1px solid var(--line);border-radius:10px;padding:8px}
+ol{padding-left:1.3em;margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>スタンプカード Apps Script コード</h1>
+<div class="panel">
+  <button id="copy">コードをコピーする</button>
+  <p id="msg"></p>
+  <p style="font-size:13px;color:var(--sub);margin:6px 0 0">うまくコピーできないときは、下の枠の中を長押しして「すべて選択」→「コピー」してください。</p>
+</div>
+<div class="panel">
+<ol>
+<li>シートをブラウザで開き、PC版サイトにして「拡張機能 → Apps Script」</li>
+<li>最初からある文字を全部消して貼り付け、保存（💾）</li>
+<li>関数「setup」を選んで「実行」→ 許可</li>
+<li>「デプロイ → 新しいデプロイ」→ ウェブアプリ／実行ユーザー：自分／アクセス：全員</li>
+<li>出てきた「…/exec」のURLを送る</li>
+</ol>
+</div>
+<textarea id="code" readonly>読み込み中…</textarea>
+</main>
+<script>
+const ta=document.getElementById("code"),msg=document.getElementById("msg");
+fetch("apps-script.gs?"+Date.now()).then(r=>r.text()).then(t=>{ta.value=t});
+document.getElementById("copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(ta.value);msg.textContent="✓ コピーしました（"+ta.value.length.toLocaleString()+"文字）"}
+  catch(e){ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);msg.textContent=document.execCommand("copy")?"✓ コピーしました":"枠の中を長押ししてコピーしてください"}
+};
+</script>
+</body>
+</html>
