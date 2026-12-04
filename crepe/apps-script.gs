@@ -286,7 +286,11 @@ function saveCfg_(b) {
 }
 function photoFolder_() {
   const it = DriveApp.getFoldersByName(PHOTO_DIR);
-  return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_DIR);
+  if (it.hasNext()) return it.next();
+  const f = DriveApp.createFolder(PHOTO_DIR);
+  // シートの持ち主にも編集の権限をつける（デプロイしたのが共有された別のアカウントでも、持ち主が写真を見て消せるように）
+  try { const o = SpreadsheetApp.getActive().getOwner(); if (o && o.getEmail() !== Session.getEffectiveUser().getEmail()) f.addEditor(o.getEmail()); } catch (e) { console.error(e); }
+  return f;
 }
 function photoFile_(name, type, b64) {
   const bytes = Utilities.base64Decode(b64);
