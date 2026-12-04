@@ -207,7 +207,7 @@ function mergeCard_(a, b) {
 /* ---------- 設定（スマホから変える特典・メニューなど） ---------- */
 const CFG_ROWS = [["reward", "特典の中身", "例：クレープ1個無料"], ["goal", "何個で特典", "2〜30"], ["staffPin", "スタッフ番号（4桁）", "特典を使用済みにするときの番号"],
   ["minGapHours", "同じスマホの間隔（時間）", "前のスタンプからこの時間がたてばまた押せる"], ["reasons", "決め手", "「、」区切り"]];
-const CFG_PIN = "設定を変える番号", MENU_P = "メニュー：";
+const CFG_PIN = "設定を変える番号", MENU_P = "メニュー：", PHOTO_P = "写真：", PHOTO_DIR = "スタンプカード 商品の写真";
 function cfgSheet_() {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(CFG);
@@ -229,6 +229,7 @@ function readCfg_(withPin) {
   vals.slice(1).forEach(r => {
     const k = String(r[0] || "").trim(), v = r[1];
     if (k === CFG_PIN) { pin = String(v || "").trim(); return; }
+    if (k.indexOf(PHOTO_P) === 0) { const u = String(v || "").trim(); if (/^https:\/\//.test(u)) (cfg.photos = cfg.photos || {})[k.slice(PHOTO_P.length)] = u; return; }
     if (k.indexOf(MENU_P) === 0) { const items = splitList_(v); if (items.length) menu.push({ group: k.slice(MENU_P.length) || "メニュー", items: items }); return; }
     const def = CFG_ROWS.filter(x => x[1] === k)[0];
     if (!def || v === "" || v == null) return;
@@ -263,6 +264,15 @@ function saveCfg_(b) {
       const items = (g && Array.isArray(g.items) ? g.items : []).map(x => String(x).trim()).filter(String).slice(0, 40);
       if (items.length) rows.push([MENU_P + txt(String(g.group || "メニュー").trim().slice(0, 20)), txt(items.join("、")), ""]);
     });
+    // 商品の写真：スマホから届いた画像はお店のGoogleドライブ「スタンプカード 商品の写真」に置き、リンクを知っている人が見られるようにする
+    const names = [].concat.apply([], rows.filter(r => String(r[0]).indexOf(MENU_P) === 0).map(r => String(r[1]).split("、")));
+    const ph = c.photos && typeof c.photos === "object" ? c.photos : {};
+    names.forEach(n => {
+      let u = String(ph[n] || "");
+      const m = u.match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/);
+      if (m) u = photoFile_(n, m[1], m[2]);
+      if (/^https:\/\/[^\s"'<>]+$/.test(u)) rows.push([PHOTO_P + n, u, ""]);
+    });
     rows.push([CFG_PIN, cur.pin, "スタッフ画面で設定を保存するときに入れる6桁。お客さんには見えません"]);
     const sh = cfgSheet_();
     sh.clearContents();
@@ -273,4 +283,15 @@ function saveCfg_(b) {
   } catch (err) {
     return { ok: false, error: String(err && err.message || err) };
   } finally { lock.releaseLock(); }
+}
+function photoFolder_() {
+  const it = DriveApp.getFoldersByName(PHOTO_DIR);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(PHOTO_DIR);
+}
+function photoFile_(name, type, b64) {
+  const bytes = Utilities.base64Decode(b64);
+  if (bytes.length > 600000) throw new Error("写真が大きすぎます");
+  const f = photoFolder_().createFile(Utilities.newBlob(bytes, "image/" + type, name + "." + (type === "jpeg" ? "jpg" : type)));
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return "https://drive.google.com/thumbnail?id=" + f.getId() + "&sz=w800";
 }

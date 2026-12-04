@@ -22,7 +22,7 @@ h1{font-size:22px;margin:22px 0 2px;text-align:center;letter-spacing:.04em}
 .sign b em{font-style:normal;color:#ffd23f}.sign svg{width:30px;height:30px;margin-left:2px}
 .motto{text-align:center;font-size:12px;color:var(--sub);margin:10px 0 0}
 .tag{text-align:center;color:var(--berry-dark);font:14px "Dela Gothic One",sans-serif;letter-spacing:.12em;margin:8px 0 16px}
-body.gate #reward,body.gate #howto,body.gate #favs,body.gate #history,body.gate #keep,body.gate #about{display:none!important}
+body.gate #reward,body.gate #howto,body.gate #menuview,body.gate #favs,body.gate #history,body.gate #keep,body.gate #about{display:none!important}
 .code{margin:4px auto 10px;text-align:center;border:2px dashed var(--berry,#e4572e);border-radius:14px;padding:6px 10px;max-width:260px;font-size:14px}.code b{font-size:30px;letter-spacing:.15em;margin-left:6px;color:var(--berry,#e4572e)}.code small{display:block;font-size:12px;opacity:.75}
 .staff-order{text-align:center;font-size:17px;margin:4px 0 10px;padding:8px;background:var(--berry-soft);border-radius:12px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:0 0 14px;box-shadow:0 2px 0 var(--line)}
@@ -79,6 +79,15 @@ textarea{font:inherit;font-size:15px;padding:9px 10px;border-radius:10px;border:
 .used{font-size:30px;font-weight:700;color:var(--ok);text-align:center;margin:10px 0 0}
 .switch{display:flex;gap:8px}
 .switch .chip{flex:1;text-align:center}
+.chips.ph{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chip.pic{border-radius:14px;padding:0 0 6px;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;text-align:center;font-size:12px;line-height:1.35}
+.chip.pic img{width:100%;aspect-ratio:1;object-fit:cover;display:block;margin-bottom:5px;background:#f4e6c9}
+.chip.pic .noimg{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:#fdf3df;margin-bottom:5px}.chip.pic .noimg svg{width:56%}
+.chip.pic[aria-pressed=true] img{outline:3px solid var(--berry);outline-offset:-3px}
+#menuview .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:6px 0 14px}
+#menuview figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#menuview img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+#menuview figcaption{padding:6px 8px;font-size:13px;text-align:center}
 footer{text-align:center;color:var(--sub);font-size:11px;margin-top:20px}
 a{color:var(--berry)}
 </style>
@@ -95,6 +104,7 @@ a{color:var(--berry)}
     <h2>スタンプのため方</h2>
     <p class="muted">お会計のときに、お店のQRをスマホのカメラで読んでください。1回のご来店につき1個スタンプが押されます。<br>登録やログインはいりません。記録はこのスマホのブラウザに残ります（ブラウザの履歴やデータを消すとカードも消えます）。</p>
   </section>
+  <section class="panel" id="menuview" hidden></section>
   <section class="panel" id="favs" hidden></section>
   <section class="panel" id="history" hidden></section>
   <section class="panel" id="keep"></section>
@@ -216,9 +226,13 @@ function render(popIdx){
   $("#reward").innerHTML=c.avail>0?`<section class="panel reward"><div class="muted">特典が使えます${c.avail>1?`（${c.avail}枚）`:""}</div><span class="crepe">${CREPE}</span><h2>${esc(C.reward)}</h2>
     <p class="muted">お会計のときにスタッフへこの画面を見せてください。</p><button class="btn" id="use">特典を使う</button></section>`:"";
   if(c.avail>0)$("#use").onclick=openRedeem;
-  renderConsent();renderFavs();renderHistory();renderKeep();renderAbout();
+  renderConsent();renderMenuView();renderFavs();renderHistory();renderKeep();renderAbout();
   $("#foot").innerHTML=`${C.motto?`<p class="motto">${esc(C.motto)}</p>`:""}${esc(C.shop)}`;
 }
+// メニューの写真（お店が写真を入れたものだけ）
+function renderMenuView(){const el=$("#menuview"),gs=C.menu.map(g=>({group:g.group,items:g.items.filter(photoOf)})).filter(g=>g.items.length);
+  el.hidden=!gs.length;if(!gs.length)return;
+  el.innerHTML=`<h2>メニュー</h2>${gs.map(g=>`<div class="grp">${esc(g.group)}</div><div class="grid">${g.items.map(x=>`<figure><img src="${esc(photoOf(x))}" alt="${esc(x)}" loading="lazy"><figcaption>${esc(x)}</figcaption></figure>`).join("")}</div>`).join("")}`}
 function renderConsent(){
   // カードを使う人は全員、匿名で来店の記録をお店に送る（名前・連絡先は取らない）。はじめに一度だけ了承してもらう
   const need=!!C.trackUrl&&S.consent!==true;document.body.classList.toggle("gate",need);
@@ -270,7 +284,10 @@ function wireChips(root){root.querySelectorAll(".chips").forEach(g=>{const max=+
   const on=b.getAttribute("aria-pressed")==="true";
   if(!max){g.querySelectorAll(".chip").forEach(x=>x.setAttribute("aria-pressed","false"));b.setAttribute("aria-pressed",String(!on));return}
   if(!on&&max<99&&g.querySelectorAll('[aria-pressed=true]').length>=max)return;b.setAttribute("aria-pressed",String(!on))})})}
-const picked=(root,name)=>[...root.querySelectorAll(`.chips[data-name="${name}"] [aria-pressed=true]`)].map(b=>b.textContent);
+// ご注文の選択肢：写真があるメニューは写真つきのボタンにする
+function itemChips(list,sel){if(!list.some(photoOf))return chips("items",list,sel,99);
+  return `<div class="chips ph" data-name="items" data-multi="99">${list.map(x=>{const u=photoOf(x);return `<button type="button" class="chip pic" aria-pressed="${(sel||[]).includes(x)}">${u?`<img src="${esc(u)}" alt="" loading="lazy">`:`<span class="noimg" aria-hidden="true">${itemSvg(x,0,0,1).replace("<g ",'<svg viewBox="-14 -16 28 36"><g ').replace(/<\/g>$/,"</g></svg>")}</span>`}<span class="nm">${esc(x)}</span></button>`}).join("")}</div>`}
+const picked=(root,name)=>[...root.querySelectorAll(`.chips[data-name="${name}"] [aria-pressed=true]`)].map(b=>(b.querySelector(".nm")||b).textContent);
 
 // キッチンカー：イベントと同じく毎回くわしく。店舗：1回目と5回ごとだけくわしく、ほかは「いつもの？」の一言だけ
 function orderMode(v,fresh){const s=S.stamps[v-1];if(!fresh)return "full";if(isMobile(s.loc))return "full";
@@ -296,7 +313,7 @@ function openOrder(v,fresh){
   openSheet(`${stampHead(v,fresh,s)}
     <p class="muted" style="text-align:center;margin:0">よければ今日のことを教えてください（どれも任意です）</p>
     ${fixed?`<div class="q">ご注文<span>お店で入力済み</span></div><p class="staff-order">${esc(orderText(o))}</p>`:`<div class="q">ご注文は？<span>いくつでも</span></div>
-    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,o.items,99)}`).join("")}`}
+    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${itemChips(g.items,o.items)}`).join("")}`}
     <div class="q">それを選んだ決め手は？<span>2つまで</span></div>${chips("reasons",C.reasons,o.reasons,2)}
     <div class="q">どなたと？</div>${chips("with",C.withWhom,[o.with])}
     <div class="q">どんなときに？</div>${chips("scene",C.scenes,[o.scene])}
@@ -328,7 +345,7 @@ function openLight(v,s){
   openSheet(`${stampHead(v,true,s)}
     <div class="q">今日のご注文は？<span>任意</span></div>
     ${last?`<p class="muted" style="margin:-4px 0 8px">前回と同じものに印をつけています。ちがうときはタップで変えてください。</p>`:""}
-    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${chips("items",g.items,pre,99)}`).join("")}
+    ${C.menu.map(g=>`<div class="grp">${esc(g.group)}</div>${itemChips(g.items,pre)}`).join("")}
     ${RATE_UI}<div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="l-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(""||"")}</textarea>
     <button class="btn" id="l-save">これにしました</button><button class="btn sub" id="l-skip">スキップ</button>`,()=>afterOrder(true));
   const root=$("#sheet");wireChips(root);wireRates(root,()=>picked(root,"items"),{});
