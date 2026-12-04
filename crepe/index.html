@@ -33,7 +33,7 @@ body.gate #reward,body.gate #howto,body.gate #menuview,body.gate #favs,body.gate
 .slots{display:grid;grid-template-columns:repeat(5,1fr);gap:22px 8px;padding-bottom:6px}
 .slot{aspect-ratio:1;border-radius:50%;border:2px dashed var(--line);display:flex;align-items:center;justify-content:center;position:relative;color:var(--line);font-size:13px;background:#fff}
 .slot.on{border:2px solid var(--berry-dark);background:var(--berry)}
-.slot.on svg{width:94%;height:94%}.slot.on{overflow:visible}
+.slot.on svg{width:100%;height:100%}.slot.on{overflow:visible}
 .slot.last svg{width:62%;height:62%}.slot.last{border-style:solid;border-color:var(--crust);color:var(--berry-dark);background:var(--cream);font-size:10px;text-align:center;line-height:1.2}
 .slot small{position:absolute;bottom:-15px;font-size:9px;color:var(--sub);white-space:nowrap}
 .slot.pop{animation:pop .6s ease-out}
@@ -67,8 +67,11 @@ select,input[type=text]{font:inherit;font-size:15px;padding:9px 10px;border-radi
 .sheet-bg{position:fixed;inset:0;background:rgba(60,40,30,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
 .sheet{background:var(--card);width:100%;max-width:480px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom))}
 .sheet h3{margin:0 0 4px;font-size:19px;text-align:center}
+#saved{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;pointer-events:none;background:#2f7a46;color:#fff;padding:12px 18px;border-radius:999px;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.18);z-index:60;transition:.25s;white-space:nowrap}
+#history .ok{font-size:11px;color:#2f7a46;margin-top:2px}
+#saved.show{opacity:1;transform:translate(-50%,0)}#saved b{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:#fff;color:#2f7a46;text-align:center;margin-right:4px}
 .big-stamp{width:96px;height:96px;margin:6px auto 4px;border-radius:50%;background:var(--berry);border:3px solid var(--berry-dark);display:flex;align-items:center;justify-content:center;animation:pop .7s ease-out}
-.big-stamp svg{width:94%;height:94%}
+.big-stamp svg{width:100%;height:100%}
 .pin{display:flex;justify-content:center;gap:10px;margin:14px 0}
 .pin i{width:40px;height:48px;border-radius:10px;border:2px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:22px}
 .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:280px;margin:0 auto}
@@ -142,19 +145,20 @@ function avatarSvg(p,item,extra){p=p||{};const age=p.age||"",g=p.gender||"";
   const hairTop=male?`<path d="M14 25c0-10 6-15 15-15s15 5 15 15c-4-5-9-7-15-7s-11 2-15 7z" fill="${hair}"/>`:fem?`<path d="M14 25c1-10 7-15 15-15s14 5 15 15c-6-1-12-5-14-9-3 5-9 8-16 9z" fill="${hair}"/>`
     :`<path d="M12 21c2-9 9-12 17-12s15 3 17 12c-8-3-26-3-34 0z" fill="#3a2418"/><circle cx="29" cy="8" r="2.5" fill="#3a2418"/>`;
   const glasses=/60/.test(age)?`<g fill="none" stroke="#3a2418" stroke-width="1.2"><circle cx="24" cy="27" r="3.6"/><circle cx="34" cy="27" r="3.6"/><path d="M27.6 27h2.8"/></g>`:"";
-  return `<svg viewBox="0 0 64 64" aria-hidden="true">${hairBack}
+  // 円のスタンプの中に収まるよう、全体を少し小さくして円の形で切り抜く
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="avclip"><circle cx="32" cy="32" r="31"/></clipPath></defs><g clip-path="url(#avclip)"><g transform="translate(32 33) scale(.8) translate(-32 -34)">${hairBack}
     <path d="M9 64c0-15 8-25 20-25s20 10 20 25z" fill="${top}" stroke="#3a2418" stroke-width="1.4" stroke-opacity=".5"/>
     <circle cx="29" cy="27" r="14" fill="#ffe2c6" stroke="#3a2418" stroke-width="1.4" stroke-opacity=".5"/>${hairTop}
     <circle cx="24" cy="27.5" r="1.7" fill="#3a2418"/><circle cx="34" cy="27.5" r="1.7" fill="#3a2418"/>${glasses}
     <circle cx="20.5" cy="32" r="2.4" fill="#ff9a8a" opacity=".7"/><circle cx="37.5" cy="32" r="2.4" fill="#ff9a8a" opacity=".7"/>
     <path d="M25.5 33.5c2 2.4 5 2.4 7 0" fill="none" stroke="#3a2418" stroke-width="1.5" stroke-linecap="round"/>
     ${item?itemSvg(item,48,40,1)+`<circle cx="42" cy="50" r="4.2" fill="#ffe2c6" stroke="#3a2418" stroke-width="1.2" stroke-opacity=".5"/>`:`<path d="M47 6a9 9 0 1 0 8 13 7 7 0 0 1-8-13z" fill="#ffd23f"/>`}
-    ${extra?`<g><circle cx="53" cy="13" r="6.5" fill="#fff" stroke="#e4572e" stroke-width="1.4"/><text x="53" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="#e4572e" font-family="sans-serif">+${extra}</text></g>`:""}</svg>`}
+    ${extra?`<g><circle cx="53" cy="13" r="6.5" fill="#fff" stroke="#e4572e" stroke-width="1.4"/><text x="53" y="16" text-anchor="middle" font-size="8" font-weight="700" fill="#e4572e" font-family="sans-serif">+${extra}</text></g>`:""}</g></g></svg>`}
 function stampArt(s,profile){const it=(s&&s.order&&s.order.items)||[],m=mainItem(it);return avatarSvg(profile,m,Math.max(0,it.length-1))}
 
 function lsGet(k,d){try{return JSON.parse(localStorage.getItem(k)||"null")??d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}
-function load(){const s=lsGet(KEY,null)||{};return {stamps:s.stamps||[],redeemed:s.redeemed||[],profile:s.profile||null,profileAsked:!!s.profileAsked,consent:s.consent??null,bk:s.bk||"",drive:!!s.drive}}
+function load(){const s=lsGet(KEY,null)||{};return {stamps:s.stamps||[],redeemed:s.redeemed||[],profile:s.profile||null,profileAsked:!!s.profileAsked,consent:true,bk:s.bk||"",drive:!!s.drive}}
 let S=load();
 function save(quiet){lsSet(KEY,S);if(!quiet)queueSync()}
 function anonId(){let id=lsGet(AKEY,"");if(!id){id=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-6);lsSet(AKEY,id)}return id}
@@ -234,13 +238,8 @@ function renderMenuView(){const el=$("#menuview"),gs=C.menu.map(g=>({group:g.gro
   el.hidden=!gs.length;if(!gs.length)return;
   el.innerHTML=`<h2>メニュー</h2>${gs.map(g=>`<div class="grp">${esc(g.group)}</div><div class="grid">${g.items.map(x=>`<figure><img src="${esc(photoOf(x))}" alt="${esc(x)}" loading="lazy"><figcaption>${esc(x)}</figcaption></figure>`).join("")}</div>`).join("")}`}
 function renderConsent(){
-  // カードを使う人は全員、匿名で来店の記録をお店に送る（名前・連絡先は取らない）。はじめに一度だけ了承してもらう
-  const need=!!C.trackUrl&&S.consent!==true;document.body.classList.toggle("gate",need);
-  if(!need){$("#consent").innerHTML="";return}
-  $("#consent").innerHTML=`<section class="panel"><h2>はじめにお読みください</h2>
-    <p class="muted">このスタンプカードは、来店の日と場所、ご注文・決め手・年代などを<b>お名前や連絡先なしの匿名</b>でお店に送り、メニューづくりやサービスの見直しに使います。位置情報は送りません。カードをやめるときは、下の「データについて」の「カードを消す」で記録を集計から外せます。</p>
-    <button class="btn" id="c-yes">了承してはじめる</button></section>`;
-  $("#c-yes").onclick=()=>{setConsent(true);if(pendingOrder){const v=pendingOrder;pendingOrder=0;setTimeout(()=>openOrder(v,true),300)}};
+  // 注意書きは出さない。カードを使う人は全員、匿名で来店の記録をお店に送る（名前・連絡先は取らない）
+  document.body.classList.remove("gate");$("#consent").innerHTML="";
 }
 let pendingOrder=0;
 function setConsent(v){const was=S.consent;S.consent=v;save();if(v&&was!==true){track("consent",{what:"協力する"});S.stamps.forEach((s,i)=>{track("stamp",{v:i+1,loc:locName(s.loc),spot:s.spot||"",at:s.t,code:s.code||""});if(s.order)track("order",orderExtra(i+1))});openDay()}else if(!v){lsSet(QKEY,[])}render()}
@@ -254,16 +253,15 @@ function renderHistory(){
   $("#history").hidden=!S.stamps.length;
   $("#history").innerHTML=`<h2>来店の記録</h2><ul class="hist">${S.stamps.map((s,i)=>({s,i})).reverse().slice(0,30).map(({s,i})=>{const o=s.order;
     return `<li><div class="n">${i+1}</div><div class="b"><div>${fmtFull(s.t)}　${esc(locName(s.loc))}${s.spot?`（${esc(s.spot)}）`:""}</div>
-      ${o&&o.items?.length?`<div class="o">${esc(o.items.join("・"))}</div>`:""}${o&&o.reasons?.length?`<div class="m">決め手：${esc(o.reasons.join("・"))}</div>`:""}${o&&o.ratings&&Object.keys(o.ratings).length?`<div class="m">${Object.entries(o.ratings).map(([k,n])=>esc(k)+" "+"★".repeat(n)).join("　")}</div>`:o&&o.rating?`<div class="m">${"★".repeat(o.rating)}</div>`:""}${o&&o.memo?`<div class="m">「${esc(o.memo)}」</div>`:""}</div>
+      ${o&&o.items?.length?`<div class="o">${esc(o.items.join("・"))}</div>`:""}${o&&o.reasons?.length?`<div class="m">決め手：${esc(o.reasons.join("・"))}</div>`:""}${o&&o.ratings&&Object.keys(o.ratings).length?`<div class="m">${Object.entries(o.ratings).map(([k,n])=>esc(k)+" "+"★".repeat(n)).join("　")}</div>`:o&&o.rating?`<div class="m">${"★".repeat(o.rating)}</div>`:""}${o&&o.memo?`<div class="m">「${esc(o.memo)}」</div>`:""}${o?`<div class="ok">✓ 保存済み</div>`:""}</div>
       <button class="btn sub small" data-edit="${i+1}">${o?"直す":"注文を書く"}</button></li>`}).join("")}</ul>
     ${S.redeemed.length?`<p class="muted">特典を使った日：${S.redeemed.map(r=>fmt(r.t)).join("、")}</p>`:""}`;
   document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openOrder(+b.dataset.edit,false));
 }
 function renderAbout(){
   const p=S.profile;
-  $("#about").innerHTML=`<h2>データについて</h2>
-    <p class="muted">${!C.trackUrl?"このカードの記録はこのスマホの中だけにあり、どこにも送られていません。":"来店の記録を匿名でお店に送っています（お名前・連絡先・位置情報は送りません）。やめるときは「カードを消す」を押してください。"}</p>
-    <p class="muted" style="margin-top:10px">あなたのこと：${p?esc([p.age,p.gender,p.pref,p.city].filter(Boolean).join("・"))||"未回答":"未回答"}</p>
+  $("#about").innerHTML=`<h2>あなたのこと</h2>
+    <p class="muted">${p?esc([p.age,p.gender,p.pref,p.city].filter(Boolean).join("・"))||"未回答":"未回答"}</p>
     <button class="btn sub small" id="a-prof">${p?"変える":"答える"}</button>
     <button class="btn sub small" id="a-del" style="margin-left:6px">カードを消す</button>
     <p style="margin:14px 0 0;text-align:right"><a href="#" id="a-staff" style="font-size:12px;color:var(--sub)">スタッフ用：スタンプを直す</a></p>`;
@@ -271,6 +269,9 @@ function renderAbout(){
   $("#a-prof").onclick=openProfile;
   $("#a-del").onclick=()=>{if(confirm("このスマホのスタンプと記録をすべて消します。お店に送った記録も集計から外します。元に戻せません。よろしいですか？")){track("delete",{});flush();const bk=S.bk;localStorage.removeItem(KEY);localStorage.removeItem(AKEY);S=load();if(bk)cardCall({action:"unlink",bk}).catch(()=>{});render()}};
 }
+// 保存したことがすぐ分かるように、画面の下に「保存しました」を出す
+function saved(t){let e=$("#saved");if(!e){e=document.createElement("div");e.id="saved";document.body.appendChild(e)}
+  e.innerHTML=`<b>✓</b> ${esc(t||"保存しました")}`;e.classList.remove("show");void e.offsetWidth;e.classList.add("show");clearTimeout(saved.t);saved.t=setTimeout(()=>e.classList.remove("show"),3200)}
 function note(kind,msg){$("#notice").innerHTML=msg?`<div class="notice ${kind}">${esc(msg)}</div>`:""}
 
 /* ---------- 下から出る画面 ---------- */
@@ -321,12 +322,12 @@ function openOrder(v,fresh){
     <div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="o-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(o.memo||"")}</textarea>
     ${askProfile?`<div class="q">あなたのこと<span>最初の1回だけ・任意</span></div>${profileFields({})}`:""}
     <button class="btn" id="o-save">記録する</button><button class="btn sub" id="o-skip">${fresh?"今日はスキップ":"閉じる"}</button>`,()=>afterOrder(fresh));
-  const root=$("#sheet");wireChips(root);wireRates(root,()=>fixed?o.items:picked(root,"items"),o.ratings||{});if($("#p-pref"))$("#p-pref").onchange=e=>e.target.dataset.touched=1;
+  const root=$("#sheet");wireChips(root);wireRates(root,()=>fixed?o.items:picked(root,"items"),o.ratings||{});wirePref();
   $("#o-save").onclick=()=>{
     s.order={items:fixed?o.items:picked(root,"items"),...(fixed?{qty:o.qty,staff:true}:{}),reasons:picked(root,"reasons"),with:picked(root,"with")[0]||"",scene:picked(root,"scene")[0]||"",
       ratings:readRates($("#rates")),memo:($("#o-memo")?.value||"").trim().slice(0,200)};
     if(askProfile){S.profileAsked=true;const p=readProfile(root);if(p)S.profile=p}
-    save();if(askProfile&&S.profile)track("profile",{});track("order",orderExtra(v));closeSheet();afterOrder(fresh);
+    save();if(askProfile&&S.profile)track("profile",{});track("order",orderExtra(v));closeSheet();afterOrder(fresh);saved("ご注文とメモを保存しました");
   };
   $("#o-skip").onclick=()=>{if(askProfile){S.profileAsked=true;save()}closeSheet();afterOrder(fresh)};
 }
@@ -337,7 +338,7 @@ function openStaffDone(v,s){
     ${RATE_UI}<div class="q">ひとことメモ<span>任意・お店に届きます</span></div><textarea id="sd-memo" rows="2" maxlength="200" placeholder="例：生地がもちもち。次はおかず系も食べたい">${esc(s.order.memo||"")}</textarea>
     <button class="btn" id="sd-ok">閉じる</button>`,()=>afterOrder(true));
   wireRates($("#sheet"),()=>s.order.items,{});
-  $("#sd-ok").onclick=()=>{const m=($("#sd-memo").value||"").trim().slice(0,200),r=readRates($("#rates"));if(m||Object.keys(r).length){s.order.memo=m;s.order.ratings=r;save();track("order",orderExtra(v))}closeSheet();afterOrder(true)};
+  $("#sd-ok").onclick=()=>{const m=($("#sd-memo").value||"").trim().slice(0,200),r=readRates($("#rates"));if(m||Object.keys(r).length){s.order.memo=m;s.order.ratings=r;save();track("order",orderExtra(v));saved("好き度とメモを保存しました")}closeSheet();afterOrder(true)};
 }
 // 店舗の2回目以降：メニューを並べ、前回のご注文に印をつけておく。同じならそのまま1タップで記録（メニュー名で残る）
 function openLight(v,s){
@@ -351,23 +352,35 @@ function openLight(v,s){
   const root=$("#sheet");wireChips(root);wireRates(root,()=>picked(root,"items"),{});
   $("#l-save").onclick=()=>{const items=picked(root,"items");if(!items.length&&!($("#l-memo").value||"").trim()){closeSheet();return afterOrder(true)}
     const same=!!last&&items.length===pre.length&&items.every(x=>pre.includes(x));
-    s.order={items,same,ratings:readRates($("#rates")),memo:($("#l-memo").value||"").trim().slice(0,200)};save();track("order",orderExtra(v));closeSheet();afterOrder(true)};
+    s.order={items,same,ratings:readRates($("#rates")),memo:($("#l-memo").value||"").trim().slice(0,200)};save();track("order",orderExtra(v));closeSheet();afterOrder(true);saved("ご注文を保存しました")};
   $("#l-skip").onclick=()=>{closeSheet();afterOrder(true)};
 }
 function afterOrder(fresh){render();if(fresh&&DRIVE_MODE&&S.drive&&!(dToken&&Date.now()<dExp))driveConnect(true);const c=counts();if(fresh&&c.justFull&&c.avail>0)setTimeout(openRedeemHint,250)}
 function openRedeemHint(){openSheet(`<h3>🎉 カードが満タンになりました</h3><p class="muted" style="text-align:center">「${esc(C.reward)}」の特典がつきました。<br>次のご来店からは${counts().cardNo+1}枚目のカードになります。特典は次回以降でも使えます。<br>今日使うときは、このままスタッフに見せてください。</p>
   <button class="btn" id="r-now">今日使う</button><button class="btn sub" id="r-later">次回に使う</button>`);$("#r-now").onclick=openRedeem;$("#r-later").onclick=closeSheet}
 
+// 長野県は市町村をえらぶ（77市町村。お店に近い南信州から）
+const NAGANO=[["南信州（飯田・下伊那）","飯田市 松川町 高森町 阿南町 阿智村 平谷村 根羽村 下條村 売木村 天龍村 泰阜村 喬木村 豊丘村 大鹿村"],
+  ["上伊那","伊那市 駒ヶ根市 辰野町 箕輪町 飯島町 南箕輪村 中川村 宮田村"],["諏訪","岡谷市 諏訪市 茅野市 下諏訪町 富士見町 原村"],
+  ["木曽","上松町 南木曽町 木祖村 王滝村 大桑村 木曽町"],["松本・安曇野","松本市 塩尻市 安曇野市 麻績村 生坂村 山形村 朝日村 筑北村"],
+  ["大町・白馬","大町市 池田町 松川村 白馬村 小谷村"],["長野","長野市 須坂市 千曲市 坂城町 小布施町 高山村 信濃町 小川村 飯綱町"],
+  ["北信","中野市 飯山市 山ノ内町 木島平村 野沢温泉村 栄村"],["上田","上田市 東御市 青木村 長和町"],
+  ["佐久","小諸市 佐久市 小海町 川上村 南牧村 南相木村 北相木村 佐久穂町 軽井沢町 御代田町 立科町"]].map(([g,l])=>[g,l.split(" ")]);
+function cityField(pref,city){if(pref==="長野県"){const all=NAGANO.flatMap(g=>g[1]);
+    return `<select id="p-city"><option value="">市町村</option>${NAGANO.map(([g,l])=>`<optgroup label="${g}">${l.map(x=>`<option${x===city?" selected":""}>${x}</option>`).join("")}</optgroup>`).join("")}${city&&!all.includes(city)?`<option selected>${esc(city)}</option>`:""}</select>`}
+  return `<input type="text" id="p-city" placeholder="市区町村" value="${esc(city||"")}">`}
 function profileFields(p){return `<div class="grp">年代</div>${chips("age",C.ages,[p.age])}<div class="grp">性別</div>${chips("gender",C.genders,[p.gender])}
   <div class="grp">お住まい</div><div class="row2"><select id="p-pref"><option value="">都道府県</option>${PREFS.map(x=>`<option${x===(p.pref||C.defaultPref)?" selected":""}>${x}</option>`).join("")}</select>
-  <input type="text" id="p-city" placeholder="市区町村" value="${esc(p.city||"")}"></div>`}
+  <span id="p-cityw">${cityField(p.pref||C.defaultPref,p.city||"")}</span></div>`}
+// 都道府県を変えたら、市区町村の欄も入れ替える（長野県はえらぶ、ほかは手で書く）
+function wirePref(){const sel=$("#p-pref");if(!sel)return;sel.addEventListener("change",()=>{sel.dataset.touched=1;$("#p-cityw").innerHTML=cityField(sel.value,"")})}
 function readProfile(root){const sel=$("#p-pref"),p={age:picked(root,"age")[0]||"",gender:picked(root,"gender")[0]||"",pref:sel.value,city:$("#p-city").value.trim().slice(0,20)};
   // 最初から選んである都道府県だけなら、答えていないものとして扱う
   if(!p.age&&!p.gender&&!p.city&&!sel.dataset.touched)p.pref="";return Object.values(p).some(Boolean)?p:null}
 function openProfile(){openSheet(`<h3>あなたのこと</h3><p class="muted" style="text-align:center">どれも任意です。お店が「どんな方に来ていただいているか」を知るために使います。</p>${profileFields(S.profile||{})}
   <button class="btn" id="p-save">保存する</button><button class="btn sub" id="p-close">閉じる</button>`);
-  const root=$("#sheet");wireChips(root);$("#p-pref").onchange=e=>e.target.dataset.touched=1;
-  $("#p-save").onclick=()=>{S.profile=readProfile(root);S.profileAsked=true;save();track("profile",{});closeSheet();render()};$("#p-close").onclick=closeSheet}
+  const root=$("#sheet");wireChips(root);wirePref();
+  $("#p-save").onclick=()=>{S.profile=readProfile(root);S.profileAsked=true;save();track("profile",{});closeSheet();render();saved("あなたのことを保存しました")};$("#p-close").onclick=closeSheet}
 
 function askPin(title,msg,onOk){
   let code="";
