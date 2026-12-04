@@ -9,7 +9,7 @@ window.CARD = {
   reward: "クレープ1個無料",              // 特典の中身
   staffPin: "1234",                      // 特典を「使用済み」にするときにスタッフが入れる4桁
   secret: "change-me-crepe",             // 日替わりQRの合言葉（お店ごとに好きな文字に変える）
-  trackUrl: "",                          // 集計シートの Apps Script ウェブアプリURL（空なら送らない）
+  trackUrl: "https://script.google.com/macros/s/AKfycbwTQEH_IQqnOmA2rDrAz4N3kZ2pIJfmhMvyjZFFQUcyZU-0FbPLv0BWCi1IuP7T0brvtg/exec",                          // 集計シートの Apps Script ウェブアプリURL（空なら送らない）
   googleClientId: "",                    // 「Googleでログイン」用のクライアントID（空ならボタンを出さない）。手順は GOOGLE設定手順.md
   backupMode: "sheet",                   // "sheet"＝お店のシートに控え番号つきで控える／"drive"＝お客さん自身のGoogleドライブに控える（お店には何も残らない）
   defaultPref: "長野県",                  // お住まいの最初の選択
